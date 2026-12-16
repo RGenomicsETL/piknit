@@ -34,8 +34,9 @@ render, never bakes a failure as an answer) with automatic JSON fencing.}
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/sounkou-bioinfo/piknit}
-  \item Report bugs at \url{https://github.com/sounkou-bioinfo/piknit/issues}
+  \item \url{https://rgenomicsetl.github.io/piknit/}
+  \item \url{https://github.com/RGenomicsETL/piknit}
+  \item Report bugs at \url{https://github.com/RGenomicsETL/piknit/issues}
 }
 
 }

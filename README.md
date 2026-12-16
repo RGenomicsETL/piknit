@@ -18,12 +18,17 @@ checks, and a DuckDB-backed durable round-trip.
 
 ## Install
 
-### Basic (CLI & knitr engines)
+Install `piknit` (and `Rducknng` for the durable backend) from
+[RGenomicsETL R-universe](https://rgenomicsetl.r-universe.dev):
 
 ``` r
-# remotes::install_github("sounkou-bioinfo/piknit")
-library(piknit)
+install.packages(
+  c("piknit", "Rducknng", "processx", "DBI", "jsonlite"),
+  repos = c("https://rgenomicsetl.r-universe.dev", "https://cloud.r-project.org")
+)
 ```
+
+### Basic (CLI & knitr engines)
 
 Needs the `pi` CLI on `PATH`
 (`npm install -g @earendil-works/pi-coding-agent` and
@@ -33,10 +38,6 @@ Needs the `pi` CLI on `PATH`
 ### Durable backend (DuckDB + NNG + live R tools + resumable batches)
 
 ``` r
-install.packages(c("processx", "DBI", "jsonlite"))
-# Install Rducknng from RGenomicsETL (https://github.com/RGenomicsETL/ducknng)
-# remotes::install_github("RGenomicsETL/ducknng", subdir = "r/Rducknng")
-
 library(piknit)
 pi_durable_setup()   # installs Node dependencies into a writable user cache dir
 pi_durable_doctor()  # verifies node >= 22.19, pi auth, Rducknng, ducknng, and deps
