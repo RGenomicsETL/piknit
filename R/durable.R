@@ -96,46 +96,63 @@ pi_durable_transport <- function(url) {
 
 #' Open a Pi agent client
 #'
-#' The durable backend submits idempotent turns to a persistent host. Supply a
-#' transport function to use a custom client without Rducknng. Request fields
-#' use the host's camel-case names (`conversationId`, `taskId`, `requestId`).
+#' Unified entry point for both backends (`backend = "durable"` or `"cli"`).
+#' Both expose the same `ask(prompt, schema = NULL, on_delta = NULL, ...)` verb:
+#' streaming (`on_delta`), structured extraction (`schema`), and file
+#' attachments (`files`) are parameters rather than separate verbs.
 #'
-#' @param backend Either "durable" or "rpc". The RPC backend uses [pi_stream()].
-#' @param ... For the durable backend: `url`, `transport`, `conversation_id`,
-#'   `document`, `label`, `model`, and defaults passed to `submit`. For RPC:
-#'   defaults passed to [pi_stream()]. Per-turn arguments override defaults.
-#' @return For the durable backend, a `pi_durable_agent` environment with
-#'   `submit(prompt, request_id = NULL, ...)` (non-blocking, returns a
-#'   `pi_submission` handle), `wait(handle = NULL, timeout_ms = NULL)` (settles
-#'   a submission and pumps any registered R `tools`), `ask(prompt,
-#'   request_id = NULL, ...)` (`wait(submit(...))`), `stream(prompt,
-#'   on_delta = NULL, ...)`, `steer(prompt, ...)`, `abort(...)`,
-#'   `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
-#'   `usage()`, `signal(name, payload = list(), task_id = NULL, key = NULL)`,
-#'   and `close()` methods. `ask()`, `wait()`, and `stream()` return a
-#'   [pi_reply]. `fork()` updates `conversation_id` and returns the same client.
-#'   `entries()` and `usage()` return data frames; the entries frame carries its
-#'   pagination `cursor` as an attribute. `stream()` delivers persisted assistant
-#'   text through `on_delta`; live incremental streaming is available in the
-#'   Node host (`streamDurableTurn()`). Closing a client releases its transport,
-#'   not the durable conversation.
+#' @param backend Either `"durable"` (default) or `"cli"` (`"rpc"` is accepted
+#'   as an alias for `"cli"`).
+#' @param ... For `backend = "durable"`: `url`, `transport`, `conversation_id`,
+#'   `document`, `label`, `model`, `tools`, and defaults passed to `submit`.
+#'   For `backend = "cli"`: defaults passed to [pi_run()] / [pi_stream()].
+#' @return For `backend = "durable"`, a `pi_durable_agent` environment with:
+#'   - `submit(prompt, schema = NULL, request_id = NULL, ...)`: non-blocking;
+#'     returns a `pi_submission` handle.
+#'   - `wait(handle = NULL, on_delta = NULL, timeout_ms = NULL)`: settles a
+#'     submission, streaming live `LiveDoc` text deltas to `on_delta` and
+#'     automatically executing any registered R `tools`.
+#'   - `ask(prompt, schema = NULL, on_delta = NULL, request_id = NULL, ...)`:
+#'     `wait(submit(...), on_delta = on_delta)`.
+#'   - `stream(prompt, on_delta = NULL, ...)`: alias for
+#'     `ask(prompt, on_delta = on_delta, ...)`.
+#'   - `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
+#'     `usage()`, `abort(...)`, `signal(...)`, `steer(...)`, and `close()`.
+#'
+#'   For `backend = "cli"`, a `pi_cli_agent` (also `pi_rpc_agent`) list with
+#'   `ask(prompt, schema = NULL, on_delta = NULL, ...)`, `stream(...)`, and
+#'   `close()`.
 #' @export
 #' @examples
 #' \dontrun{
-#' agent <- pi_agent(url = "ipc:///tmp/piknit.ipc", document = "report.Rmd")
-#' agent$ask("Summarize the results", label = "summary")
+#' host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol")
+#' agent <- host$agent(document = "report.Rmd")
+#' agent$ask("Summarize the results", on_delta = cat)
 #' agent$close()
+#' host$stop()
 #' }
-pi_agent <- function(backend = c("durable", "rpc"), ...) {
+pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
   backend <- match.arg(backend)
   if (backend == "durable") return(.pi_durable_agent(...))
   defaults <- list(...)
-  stream <- function(prompt, ...) {
-    do.call(pi_stream, utils::modifyList(defaults, c(list(prompt = prompt), list(...))))
+  ask <- function(prompt, schema = NULL, on_delta = NULL, request_id = NULL, ...) {
+    if (!is.null(schema)) .pi_schema_check(schema)
+    send <- if (is.null(schema)) prompt else .pi_structured_prompt(prompt, schema)
+    args <- utils::modifyList(defaults, c(list(prompt = send), list(...)))
+    out <- if (!is.null(on_delta)) {
+      do.call(pi_stream, utils::modifyList(args, list(on_delta = on_delta)))
+    } else {
+      do.call(pi_run, args)
+    }
+    if (is.null(schema)) out else pi_parse_structured(out, schema)
   }
-  structure(list(ask = function(prompt, request_id = NULL, ...) stream(prompt, on_delta = NULL, ...),
-                 stream = stream, close = function() invisible(NULL)),
-            class = "pi_rpc_agent")
+  structure(list(
+    ask = ask,
+    stream = function(prompt, on_delta = function(text) cat(text), ...) {
+      ask(prompt, on_delta = on_delta, ...)
+    },
+    close = function() invisible(NULL)
+  ), class = c("pi_cli_agent", "pi_rpc_agent"))
 }
 
 .pi_durable_string <- function(x, name) {
@@ -184,15 +201,16 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     if (closed) stop("The durable agent is closed.", call. = FALSE)
     transport(method, params)
   }
-  agent$submit <- function(prompt, request_id = NULL, ...) {
+  agent$submit <- function(prompt, schema = NULL, request_id = NULL, ...) {
     .pi_durable_string(prompt, "prompt")
+    if (!is.null(schema)) .pi_schema_check(schema)
     params <- utils::modifyList(defaults, list(...))
     turn_model <- params$model %||% model
     turn_label <- params$label %||% label
     params$label <- NULL
     request_id <- request_id %||% pi_durable_request_id(document, turn_label, prompt, turn_model)
     .pi_durable_string(request_id, "request_id")
-    params$prompt <- prompt
+    params$prompt <- if (is.null(schema)) prompt else .pi_structured_prompt(prompt, schema)
     params$requestId <- request_id
     params$conversationId <- agent$conversation_id
     params$model <- turn_model
@@ -205,7 +223,8 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
       conversation_id = agent$conversation_id,
       submission_id = agent$submission_id,
       prompt = prompt,
-      model = turn_model
+      model = turn_model,
+      schema = schema
     ), class = "pi_submission")
   }
   reply <- function(out, prompt, model) {
@@ -219,50 +238,67 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
   }
   wait_turn <- function(conversation_id = agent$conversation_id,
                         submission_id = agent$submission_id,
+                        on_delta = NULL,
                         timeout_ms = NULL) {
+    if (!is.null(on_delta) && !is.function(on_delta)) {
+      stop("`on_delta` must be a function or NULL.", call. = FALSE)
+    }
+    seen <- ""
     repeat {
       params <- list(conversationId = conversation_id, submissionId = submission_id)
       if (!is.null(timeout_ms)) params$timeoutMs <- timeout_ms
-      out <- request("wait", params)
-      if (!identical(out$status, "tool_call")) return(out)
-      if (is.null(tool_registry)) {
-        stop("Model invoked R tool '", out$job$name,
-             "' but no `tools` were registered on this agent.", call. = FALSE)
+      if (!is.null(on_delta)) {
+        params$stream <- TRUE
+        params$seenText <- seen
       }
-      res <- pi_tool_dispatch(tool_registry, out$job)
-      pi_tool_reply(agent, out$job, res)
+      out <- request("wait", params)
+      if (identical(out$status, "delta")) {
+        delta <- out$delta %||% ""
+        if (nzchar(delta)) on_delta(delta)
+        seen <- out$seenText %||% paste0(seen, delta)
+        next
+      }
+      if (identical(out$status, "tool_call")) {
+        if (is.null(tool_registry)) {
+          stop("Model invoked R tool '", out$job$name,
+               "' but no `tools` were registered on this agent.", call. = FALSE)
+        }
+        res <- pi_tool_dispatch(tool_registry, out$job)
+        pi_tool_reply(agent, out$job, res)
+        seen <- ""
+        next
+      }
+      if (!is.null(on_delta)) {
+        final_text <- out$reply %||% out$text %||% ""
+        if (is.character(final_text) && nzchar(final_text)) {
+          tail_text <- if (nzchar(seen) && startsWith(final_text, seen)) {
+            substr(final_text, nchar(seen) + 1L, nchar(final_text))
+          } else if (!identical(final_text, seen)) {
+            final_text
+          } else {
+            ""
+          }
+          if (nzchar(tail_text)) on_delta(tail_text)
+        }
+      }
+      return(out)
     }
   }
-  agent$wait <- function(handle = NULL, timeout_ms = NULL) {
+  agent$wait <- function(handle = NULL, on_delta = NULL, timeout_ms = NULL) {
     cid <- if (is.list(handle)) handle$conversation_id %||% agent$conversation_id else agent$conversation_id
     sid <- if (is.list(handle)) handle$submission_id else handle %||% agent$submission_id
     prompt <- if (is.list(handle)) handle$prompt else NULL
     turn_model <- if (is.list(handle)) handle$model else model
-    reply(wait_turn(cid, sid, timeout_ms = timeout_ms), prompt, turn_model)
+    schema <- if (is.list(handle)) handle$schema else NULL
+    out <- reply(wait_turn(cid, sid, on_delta = on_delta, timeout_ms = timeout_ms), prompt, turn_model)
+    if (is.null(schema)) out else pi_parse_structured(out, schema)
   }
-  agent$ask <- function(prompt, request_id = NULL, ...) {
-    agent$wait(agent$submit(prompt, request_id = request_id, ...))
+  agent$ask <- function(prompt, schema = NULL, on_delta = NULL, request_id = NULL, ...) {
+    agent$wait(agent$submit(prompt, schema = schema, request_id = request_id, ...),
+               on_delta = on_delta)
   }
   agent$stream <- function(prompt, on_delta = NULL, ...) {
-    if (is.null(on_delta)) return(agent$ask(prompt, ...))
-    if (!is.function(on_delta)) {
-      stop("`on_delta` must be a function or NULL.", call. = FALSE)
-    }
-    # Establish a boundary so callbacks contain only this submission's text.
-    prior <- request("events", list(conversationId = agent$conversation_id, sinceSeq = 0L))
-    since <- if (length(prior) > 0L) max(vapply(prior, function(event) event$seq, numeric(1))) else 0L
-    handle <- agent$submit(prompt, ...)
-    out <- wait_turn(handle$conversation_id, handle$submission_id)
-    events <- request("events", list(conversationId = handle$conversation_id, sinceSeq = since))
-    for (event in events) {
-      for (message in event$entry$model) {
-        if (!identical(message$role, "assistant")) next
-        for (block in message$content) {
-          if (identical(block$type, "text")) on_delta(block$text)
-        }
-      }
-    }
-    reply(out, prompt, handle$model)
+    agent$ask(prompt, on_delta = on_delta, ...)
   }
   agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {
     .pi_durable_string(name, "name")

@@ -21,6 +21,6 @@ pi_ask_structured(agent, prompt, schema, request_id = NULL, ...)
 The result of \code{\link[=pi_parse_structured]{pi_parse_structured()}}.
 }
 \description{
-Adds JSON Schema instructions to the prompt, then parses and validates the
-reply. Validation errors are reported without an automatic retry.
+Thin wrapper for \code{agent$ask(prompt, schema = schema, ...)}. Adds JSON Schema
+instructions to the prompt, then parses and validates the reply.
 }

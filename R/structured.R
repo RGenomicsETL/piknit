@@ -168,10 +168,18 @@ pi_parse_structured <- function(text, schema) {
   value
 }
 
+.pi_structured_prompt <- function(prompt, schema) {
+  if (!requireNamespace("jsonlite", quietly = TRUE)) {
+    stop("Structured output needs the 'jsonlite' package.", call. = FALSE)
+  }
+  instructions <- jsonlite::toJSON(unclass(schema), auto_unbox = TRUE)
+  paste0(prompt, "\n\nReturn only JSON matching this JSON Schema:\n", instructions)
+}
+
 #' Ask a Pi agent for structured output
 #'
-#' Adds JSON Schema instructions to the prompt, then parses and validates the
-#' reply. Validation errors are reported without an automatic retry.
+#' Thin wrapper for `agent$ask(prompt, schema = schema, ...)`. Adds JSON Schema
+#' instructions to the prompt, then parses and validates the reply.
 #'
 #' @param agent A Pi agent with an `ask()` method.
 #' @param prompt The user prompt (a single string).
@@ -183,12 +191,10 @@ pi_parse_structured <- function(text, schema) {
 pi_ask_structured <- function(agent, prompt, schema, request_id = NULL, ...) {
   .pi_durable_string(prompt, "prompt")
   .pi_schema_check(schema)
-  if (!requireNamespace("jsonlite", quietly = TRUE)) {
-    stop("pi_ask_structured() needs the 'jsonlite' package.", call. = FALSE)
+  if (inherits(agent, "pi_durable_agent") || inherits(agent, "pi_cli_agent")) {
+    return(agent$ask(prompt, schema = schema, request_id = request_id, ...))
   }
-  instructions <- jsonlite::toJSON(unclass(schema), auto_unbox = TRUE)
-  prompt <- paste0(prompt, "\n\nReturn only JSON matching this JSON Schema:\n", instructions)
-  reply <- agent$ask(prompt, request_id = request_id, ...)
+  reply <- agent$ask(.pi_structured_prompt(prompt, schema), request_id = request_id, ...)
   pi_parse_structured(reply, schema)
 }
 
@@ -230,24 +236,12 @@ pi_map <- function(agent, prompts, schema = NULL, document = "batch",
   }
   use_async <- isTRUE(concurrent) && is.function(agent$submit) && is.function(agent$wait)
   if (use_async) {
-    instructions <- if (!is.null(schema)) {
-      if (!requireNamespace("jsonlite", quietly = TRUE)) {
-        stop("pi_map() with `schema` needs the 'jsonlite' package.", call. = FALSE)
-      }
-      jsonlite::toJSON(unclass(schema), auto_unbox = TRUE)
-    }
     handles <- lapply(seq_along(prompts), function(i) {
       raw_prompt <- prompts[[i]]
       id <- pi_durable_request_id(document, paste0(label_prefix, "-", i), raw_prompt, model)
-      send <- if (is.null(schema)) raw_prompt else {
-        paste0(raw_prompt, "\n\nReturn only JSON matching this JSON Schema:\n", instructions)
-      }
-      agent$submit(send, request_id = id, ...)
+      agent$submit(raw_prompt, schema = schema, request_id = id, ...)
     })
-    results <- lapply(handles, function(h) {
-      out <- agent$wait(h)
-      if (is.null(schema)) out else pi_parse_structured(out, schema)
-    })
+    results <- lapply(handles, function(h) agent$wait(h))
   } else {
     results <- lapply(seq_along(prompts), function(i) {
       prompt <- prompts[[i]]

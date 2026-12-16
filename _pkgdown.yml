@@ -10,51 +10,39 @@ articles:
       - structured-and-batch
 
 reference:
-  - title: Embed the agent in R
-    desc: Drive a live Pi coding agent from R — one turn, a streaming turn, or a session.
-    contents:
-      - pi_run
-      - pi_stream
-      - pi_session
-  - title: Durable backend
-    desc: Idempotent turns, host lifecycle, and DuckDB-backed persistence over pi-durable.
+  - title: Agent & durable workflow
+    desc: Unified agent client, durable host lifecycle, structured schemas, batching, and R tools.
     contents:
       - pi_agent
       - pi_durable_doctor
       - pi_durable_setup
       - pi_durable_start
       - pi_durable_stop
-      - pi_durable_request_id
-      - pi_durable_transport
-  - title: Structured output & durable batch
-    desc: Schema-validated JSON extraction and resumable durable fan-out.
-    contents:
+      - pi_type_object
       - pi_schema
-      - pi_parse_structured
-      - pi_ask_structured
       - pi_map
-  - title: Parked R tools
-    desc: Declare, register, dispatch, and signal results for R tools.
-    contents:
       - pi_tool
-      - pi_tool_registry
-      - pi_tool_dispatch
-      - pi_tool_reply
+  - title: One-shot CLI & knitr engines
+    desc: Direct CLI turns, sessions, and fail-loud knitr engines.
+    contents:
+      - pi_run
+      - pi_session
+      - pi_reply
+      - register_engines
   - title: Pi CLI maintenance
     desc: Thin wrappers for installing extensions/skills, updating Pi, listing models, and checking auth.
     contents:
       - pi_cli
-  - title: The reply object
-    desc: The classed value an agent turn returns.
+  - title: Low-level & compatibility helpers
+    desc: Direct RPC streaming, transport/worker plumbing, and utilities.
     contents:
-      - pi_reply
-  - title: knitr engines
-    desc: Run a live agent (and fail-loud commands) inside a rendered document.
-    contents:
-      - register_engines
-  - title: Utilities
-    contents:
+      - pi_stream
+      - pi_ask_structured
+      - pi_parse_structured
+      - pi_durable_request_id
+      - pi_durable_transport
+      - pi_tool_registry
+      - pi_tool_dispatch
+      - pi_tool_reply
       - wrap_prompt
-  - title: Package
-    contents:
       - piknit-package

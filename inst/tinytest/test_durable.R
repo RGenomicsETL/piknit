@@ -99,16 +99,35 @@ expect_error(agent$entries(0), pattern = "limit")
 expect_error(agent$entries(1.5), pattern = "limit")
 expect_error(agent$entries(NA_real_), pattern = "limit")
 
-# Streaming delivers deltas and returns the completed reply.
+# Streaming via ask(..., on_delta =) and stream() passes stream=TRUE to wait() and flushes reply.
 deltas <- character()
 reply <- agent$stream("stream this", on_delta = function(text) deltas <<- c(deltas, text),
                        request_id = "stream-id")
-expect_identical(deltas, "hello")
+expect_identical(deltas, "hello\nworld")
 expect_true(inherits(reply, "pi_reply"))
 expect_identical(as.character(reply), c("hello", "world"))
-expect_identical(tail(calls, 3)[[1]]$params$requestId, "stream-id")
-expect_identical(tail(calls, 1)[[1]]$params$sinceSeq, 0L)
+expect_identical(tail(calls, 2)[[1]]$params$requestId, "stream-id")
+expect_true(isTRUE(tail(calls, 1)[[1]]$params$stream))
 expect_error(agent$stream("hi", on_delta = 1), pattern = "on_delta")
+
+# Incremental live delta frames stream in order for both ask() and async wait().
+live_step <- 0L
+live_agent <- pi_agent(transport = function(method, params) {
+  if (method == "submit") return(list(conversationId = 1L, submissionId = 1L))
+  if (method == "wait") {
+    live_step <<- live_step + 1L
+    if (live_step == 1L) return(list(status = "delta", delta = "hel", seenText = "hel"))
+    if (live_step == 2L) return(list(status = "delta", delta = "lo ", seenText = "hello "))
+    return(list(status = "done", reply = "hello world"))
+  }
+  NULL
+})
+chunks <- character()
+h_live <- live_agent$submit("say hello")
+r_live <- live_agent$wait(h_live, on_delta = function(d) chunks <<- c(chunks, d))
+expect_identical(chunks, c("hel", "lo ", "world"))
+expect_identical(as.character(r_live), "hello world")
+live_agent$close()
 
 # Signal, steer, abort, and close preserve their dispatch contracts.
 expect_identical(agent$signal("approved", list(ok = TRUE), task_id = "parked-task"), list(ok = TRUE))

@@ -4,39 +4,48 @@
 \alias{pi_agent}
 \title{Open a Pi agent client}
 \usage{
-pi_agent(backend = c("durable", "rpc"), ...)
+pi_agent(backend = c("durable", "cli", "rpc"), ...)
 }
 \arguments{
-\item{backend}{Either "durable" or "rpc". The RPC backend uses \code{\link[=pi_stream]{pi_stream()}}.}
+\item{backend}{Either \code{"durable"} (default) or \code{"cli"} (\code{"rpc"} is accepted
+as an alias for \code{"cli"}).}
 
-\item{...}{For the durable backend: \code{url}, \code{transport}, \code{conversation_id},
-\code{document}, \code{label}, \code{model}, and defaults passed to \code{submit}. For RPC:
-defaults passed to \code{\link[=pi_stream]{pi_stream()}}. Per-turn arguments override defaults.}
+\item{...}{For \code{backend = "durable"}: \code{url}, \code{transport}, \code{conversation_id},
+\code{document}, \code{label}, \code{model}, \code{tools}, and defaults passed to \code{submit}.
+For \code{backend = "cli"}: defaults passed to \code{\link[=pi_run]{pi_run()}} / \code{\link[=pi_stream]{pi_stream()}}.}
 }
 \value{
-For the durable backend, a \code{pi_durable_agent} environment with
-\code{submit(prompt, request_id = NULL, ...)} (non-blocking, returns a
-\code{pi_submission} handle), \code{wait(handle = NULL, timeout_ms = NULL)} (settles
-a submission and pumps any registered R \code{tools}), \code{ask(prompt, request_id = NULL, ...)} (\code{wait(submit(...))}), \code{stream(prompt, on_delta = NULL, ...)}, \code{steer(prompt, ...)}, \code{abort(...)},
-\code{fork(at_entry_id = NULL)}, \code{entries(limit = 100L, cursor = NULL)},
-\code{usage()}, \code{signal(name, payload = list(), task_id = NULL, key = NULL)},
-and \code{close()} methods. \code{ask()}, \code{wait()}, and \code{stream()} return a
-\link{pi_reply}. \code{fork()} updates \code{conversation_id} and returns the same client.
-\code{entries()} and \code{usage()} return data frames; the entries frame carries its
-pagination \code{cursor} as an attribute. \code{stream()} delivers persisted assistant
-text through \code{on_delta}; live incremental streaming is available in the
-Node host (\code{streamDurableTurn()}). Closing a client releases its transport,
-not the durable conversation.
+For \code{backend = "durable"}, a \code{pi_durable_agent} environment with:
+\itemize{
+\item \code{submit(prompt, schema = NULL, request_id = NULL, ...)}: non-blocking;
+returns a \code{pi_submission} handle.
+\item \code{wait(handle = NULL, on_delta = NULL, timeout_ms = NULL)}: settles a
+submission, streaming live \code{LiveDoc} text deltas to \code{on_delta} and
+automatically executing any registered R \code{tools}.
+\item \code{ask(prompt, schema = NULL, on_delta = NULL, request_id = NULL, ...)}:
+\code{wait(submit(...), on_delta = on_delta)}.
+\item \code{stream(prompt, on_delta = NULL, ...)}: alias for
+\code{ask(prompt, on_delta = on_delta, ...)}.
+\item \code{fork(at_entry_id = NULL)}, \code{entries(limit = 100L, cursor = NULL)},
+\code{usage()}, \code{abort(...)}, \code{signal(...)}, \code{steer(...)}, and \code{close()}.
+}
+
+For \code{backend = "cli"}, a \code{pi_cli_agent} (also \code{pi_rpc_agent}) list with
+\code{ask(prompt, schema = NULL, on_delta = NULL, ...)}, \code{stream(...)}, and
+\code{close()}.
 }
 \description{
-The durable backend submits idempotent turns to a persistent host. Supply a
-transport function to use a custom client without Rducknng. Request fields
-use the host's camel-case names (\code{conversationId}, \code{taskId}, \code{requestId}).
+Unified entry point for both backends (\code{backend = "durable"} or \code{"cli"}).
+Both expose the same \code{ask(prompt, schema = NULL, on_delta = NULL, ...)} verb:
+streaming (\code{on_delta}), structured extraction (\code{schema}), and file
+attachments (\code{files}) are parameters rather than separate verbs.
 }
 \examples{
 \dontrun{
-agent <- pi_agent(url = "ipc:///tmp/piknit.ipc", document = "report.Rmd")
-agent$ask("Summarize the results", label = "summary")
+host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol")
+agent <- host$agent(document = "report.Rmd")
+agent$ask("Summarize the results", on_delta = cat)
 agent$close()
+host$stop()
 }
 }

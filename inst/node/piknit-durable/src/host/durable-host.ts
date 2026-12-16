@@ -2,9 +2,9 @@ import { BACKGROUND_CONTEXT, withCancel } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { createModels, type MutableModels, type Provider } from "@earendil-works/pi-ai/models";
 import {
-	Harness, UsageDoc, createRegistry,
+	Harness, LiveDoc, UsageDoc, createRegistry,
 	type Conversation, type ConversationId, type Cursor, type EntryId, type EntryRecord,
-	type HarnessOptions, type ModelRef, type Registry, type SignalToken,
+	type HarnessOptions, type LiveState, type ModelRef, type Registry, type SignalToken,
 	type SubmissionId, type TaskId, type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { DucknngStorage, type DucknngStorageOptions } from "../storage/ducknng-storage.ts";
@@ -33,7 +33,14 @@ export type SubmitParams = ConversationParams & {
 	model?: string | ModelRef;
 	provider?: string;
 };
-export type WaitParams = ConversationParams & { submissionId?: number; timeoutMs?: number };
+export type WaitParams = ConversationParams & {
+	submissionId?: number;
+	timeoutMs?: number;
+	/** When true, wait() yields incremental `{ status: "delta", delta, seenText }` chunks from LiveDoc. */
+	stream?: boolean;
+	/** Previously emitted partial assistant text for incremental delta calculation. */
+	seenText?: string;
+};
 export type SignalParams = ConversationParams & {
 	taskId?: number;
 	name: string;
@@ -69,6 +76,17 @@ function replyText(entry: EntryRecord | undefined): string {
 		}
 	}
 	return lines.join("\n");
+}
+
+function livePartialText(live: Readonly<LiveState>): string | undefined {
+	const content = live.generation?.message?.content;
+	if (!content) return undefined;
+	return content.flatMap((block) => block.type === "text" ? [block.text] : []).join("\n");
+}
+
+function nextLiveDelta(current: string, seen: string): string {
+	if (current === seen) return "";
+	return current.startsWith(seen) ? current.slice(seen.length) : current;
 }
 
 /** A single writer owning a Harness and its DuckDB storage. */
@@ -148,40 +166,96 @@ export class DurableHost {
 			const latest = stored ?? (await this.storage.scanSubmissions({ conversationId: conversation.id, order: "descending" }, 1, undefined, context)).items[0];
 			const submission = latest ? await this.harness.submission(latest.id, context) : undefined;
 			const parkedJobs = this.options.parkedJobs;
-			if (parkedJobs && submission) {
-				const existingJob = parkedJobs.peek(conversation.id);
-				if (existingJob) {
-					return {
-						conversationId: conversation.id,
-						submissionId: latest?.id,
-						status: "tool_call" as const,
-						job: existingJob,
-					};
+			if (submission && (parkedJobs || params.stream)) {
+				if (parkedJobs) {
+					const existingJob = parkedJobs.peek(conversation.id);
+					if (existingJob) {
+						return {
+							conversationId: conversation.id,
+							submissionId: latest?.id,
+							status: "tool_call" as const,
+							job: existingJob,
+						};
+					}
 				}
-				const race = await Promise.race([
+				const contenders: Promise<
+					| { kind: "settled"; settled: Awaited<ReturnType<typeof submission.wait>> }
+					| { kind: "tool_call"; job: NonNullable<ReturnType<NonNullable<typeof parkedJobs>["peek"]>> }
+					| { kind: "delta"; delta: string; seenText: string }
+				>[] = [
 					submission.wait(context).then((settled) => ({ kind: "settled" as const, settled })),
-					parkedJobs.waitFor(conversation.id, context).then((job) => ({ kind: "tool_call" as const, job })),
-				]);
-				if (race.kind === "tool_call") {
+				];
+				if (parkedJobs) {
+					contenders.push(parkedJobs.waitFor(conversation.id, context).then((job) => ({ kind: "tool_call" as const, job })));
+				}
+				let detachLive: (() => void) | undefined;
+				if (params.stream) {
+					const seen = params.seenText ?? "";
+					const deltaPromise = new Promise<{ kind: "delta"; delta: string; seenText: string }>((resolve, reject) => {
+						let done = false;
+						const check = (live: Readonly<LiveState>) => {
+							if (done) return;
+							const current = livePartialText(live);
+							if (current === undefined) return;
+							const delta = nextLiveDelta(current, seen);
+							if (delta) {
+								done = true;
+								resolve({ kind: "delta", delta, seenText: current });
+							}
+						};
+						this.harness.observeDoc(LiveDoc, conversation.id, {
+							advance(call) {
+								if (call.kind === "value") check(call.value);
+							},
+							end() {},
+						}, context).then((obs) => {
+							if (!obs) return;
+							detachLive = () => obs.detach();
+							if (done) {
+								obs.detach();
+								return;
+							}
+							check(obs.value);
+						}, (err) => {
+							if (!done) reject(err);
+						});
+					});
+					contenders.push(deltaPromise);
+				}
+				try {
+					const race = await Promise.race(contenders);
+					if (race.kind === "tool_call") {
+						return {
+							conversationId: conversation.id,
+							submissionId: latest?.id,
+							status: "tool_call" as const,
+							job: race.job,
+						};
+					}
+					if (race.kind === "delta") {
+						return {
+							conversationId: conversation.id,
+							submissionId: latest?.id,
+							status: "delta" as const,
+							delta: race.delta,
+							seenText: race.seenText,
+						};
+					}
+					const settled = race.settled;
+					const answerEntryId = settled.answer;
+					const answer = answerEntryId === undefined ? undefined : await this.storage.entry(conversation.id, answerEntryId, context);
 					return {
 						conversationId: conversation.id,
-						submissionId: latest?.id,
-						status: "tool_call" as const,
-						job: race.job,
+						submissionId: settled.id,
+						status: settled.status,
+						reply: replyText(answer?.entry),
+						answerEntryId,
+						submission: settled,
+						usage: await this.harness.snapshot(UsageDoc, conversation.id, context),
 					};
+				} finally {
+					detachLive?.();
 				}
-				const settled = race.settled;
-				const answerEntryId = settled.answer;
-				const answer = answerEntryId === undefined ? undefined : await this.storage.entry(conversation.id, answerEntryId, context);
-				return {
-					conversationId: conversation.id,
-					submissionId: settled.id,
-					status: settled.status,
-					reply: replyText(answer?.entry),
-					answerEntryId,
-					submission: settled,
-					usage: await this.harness.snapshot(UsageDoc, conversation.id, context),
-				};
 			}
 			const settled = submission ? await submission.wait(context) : undefined;
 			if (!submission) await conversation.waitForIdle(context);
