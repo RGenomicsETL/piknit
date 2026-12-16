@@ -104,8 +104,6 @@ pi_durable_setup <- function(dir = tools::R_user_dir("piknit", "cache")) {
   .pi_durable_string(dir, "dir")
   source <- system.file("node", "piknit-durable", package = "piknit")
   if (!nzchar(source)) stop("piknit does not ship the durable host sources.", call. = FALSE)
-  npm <- unname(Sys.which("npm"))
-  if (!nzchar(npm)) stop("pi_durable_setup() needs `npm` on the PATH.", call. = FALSE)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- normalizePath(dir, mustWork = TRUE)
@@ -116,6 +114,8 @@ pi_durable_setup <- function(dir = tools::R_user_dir("piknit", "cache")) {
     stop("Refusing to overwrite non-empty directory `", dir,
          "` without a `.piknit-durable-managed` marker.", call. = FALSE)
   }
+  npm <- unname(Sys.which("npm"))
+  if (!nzchar(npm)) stop("pi_durable_setup() needs `npm` on the PATH.", call. = FALSE)
   files <- list.files(source, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   files <- files[!sub("/.*", "", files) %in% c("node_modules", "test")]
   unlink(file.path(dir, "src"), recursive = TRUE)
