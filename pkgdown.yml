@@ -4,8 +4,9 @@ pkgdown_sha: ~
 articles:
   durable-execution: durable-execution.html
   literate-engines: literate-engines.html
+  r-extensions-and-vision: r-extensions-and-vision.html
   structured-and-batch: structured-and-batch.html
-last_built: 2026-12-16T22:05Z
+last_built: 2026-12-16T22:18Z
 urls:
   reference: https://rgenomicsetl.github.io/piknit/reference
   article: https://rgenomicsetl.github.io/piknit/articles

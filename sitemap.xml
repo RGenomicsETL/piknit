@@ -3,6 +3,7 @@
 <url><loc>https://rgenomicsetl.github.io/piknit/articles/durable-execution.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/articles/index.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/articles/literate-engines.html</loc></url>
+<url><loc>https://rgenomicsetl.github.io/piknit/articles/r-extensions-and-vision.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/articles/structured-and-batch.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/authors.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/index.html</loc></url>
@@ -22,8 +23,10 @@
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_extension_dispatch.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_extension_serve.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_extension_write_shim.html</loc></url>
+<url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_image.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_map.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_parse_structured.html</loc></url>
+<url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_reply.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_run.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_schema.html</loc></url>

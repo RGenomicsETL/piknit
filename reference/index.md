@@ -29,6 +29,10 @@ batching, and R tools.
   : Describe an R tool for a durable agent
 - [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
   : Author a Pi extension in R
+- [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md)
+  : Built-in R session & closed-loop vision extension for Pi
+- [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)
+  : Return a multimodal image block from an R tool
 - [`pi_command()`](https://rgenomicsetl.github.io/piknit/reference/pi_command.md)
   : Define a Pi slash command in R
 - [`pi_extension_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_dispatch.md)

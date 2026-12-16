@@ -58,8 +58,8 @@
 <p>Every output below is <strong>evaluated live</strong> against <code>openai-codex/gpt-5.6-sol</code> when this README renders.</p>
 <table class="table">
 <colgroup>
-<col width="24%">
-<col width="75%">
+<col width="25%">
+<col width="74%">
 </colgroup>
 <thead><tr>
 <th>Surface</th>
@@ -76,8 +76,10 @@
 <td>Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames</td>
 </tr>
 <tr>
-<td><code><a href="reference/pi_tool.html">pi_tool()</a></code></td>
-<td>Register live R functions as agent tools — Pi bounces tool calls back into your running R session</td>
+<td>
+<code><a href="reference/pi_tool.html">pi_tool()</a></code>, <code><a href="reference/pi_extension.html">pi_extension()</a></code>, <code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code>
+</td>
+<td>Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (<code><a href="reference/pi_image.html">pi_image()</a></code>) for closed-loop vision</td>
 </tr>
 <tr>
 <td>
@@ -130,7 +132,7 @@
 <p>Pass <code>on_delta</code> to stream text deltas as they arrive:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; stored</span></span>
+<span><span class="co">#&gt; stored.</span></span>
 <span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; QUARTZ-9</span></span>
 <span></span>
@@ -141,7 +143,7 @@
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">reply</span><span class="op">)</span>, live_chunks <span class="op">=</span> <span class="va">chunks</span><span class="op">)</span></span>
 <span><span class="co">#&gt; $reply</span></span>
-<span><span class="co">#&gt; [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or retries."</span></span>
+<span><span class="co">#&gt; [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or restarts."</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $live_chunks</span></span>
 <span><span class="co">#&gt; [1] 2</span></span></code></pre></div>
@@ -202,10 +204,41 @@
 <span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="id_3-live-r-functions-as-agent-tools-pi_tool">3. Live R functions as agent tools (<code>pi_tool</code>)<a class="anchor" aria-label="anchor" href="#id_3-live-r-functions-as-agent-tools-pi_tool"></a>
+<h2 id="id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_r_extension">3. Persistent R workspace, statistics &amp; closed-loop vision (<code>pi_r_extension</code>)<a class="anchor" aria-label="anchor" href="#id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_r_extension"></a>
 </h2>
-<p>Pass <code><a href="reference/pi_tool.html">pi_tool()</a></code> objects to <code>pi_durable_start(tools = ...)</code>. Pi exposes them to the model as native tools and bounces every tool call straight back into your live R session during <code>ask()</code> / <code>wait()</code>:</p>
+<p><code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code> gives Pi a persistent R environment (<code>r_ls</code>, <code>r_eval</code>) for context offloading and a headless graphics device (<code>r_plot</code>) that returns base64 PNG blocks (<code><a href="reference/pi_image.html">pi_image()</a></code>) straight to vision-capable models:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ws</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">globalenv</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">40</span></span>
+<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">20</span>, length.out <span class="op">=</span> <span class="va">n</span><span class="op">)</span></span>
+<span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">2.5</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="fl">10</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">y</span><span class="op">[</span><span class="fl">25</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">140</span></span>
+<span><span class="va">ws</span><span class="op">$</span><span class="va">assay</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>dose <span class="op">=</span> <span class="va">x</span>, response <span class="op">=</span> <span class="va">y</span>, sample_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"S%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">rext</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_r_extension.html">pi_r_extension</a></span><span class="op">(</span>envir <span class="op">=</span> <span class="va">ws</span>, plot_dir <span class="op">=</span> <span class="st">"man/figures"</span><span class="op">)</span></span>
+<span><span class="va">vis_host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>, extensions <span class="op">=</span> <span class="va">rext</span><span class="op">)</span></span>
+<span><span class="va">vis_agent</span> <span class="op">&lt;-</span> <span class="va">vis_host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">vis_agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span></span>
+<span>  <span class="st">"Inspect the workspace with r_ls, fit lm(response ~ dose, data = assay) with r_eval,"</span>,</span>
+<span>  <span class="st">"and draw a scatter plot with the OLS fit line using r_plot(filename = 'readme-vision.png')."</span>,</span>
+<span>  <span class="st">"Look at the rendered plot image and report in two sentences: (1) R-squared and slope,"</span>,</span>
+<span>  <span class="st">"(2) the visual anomaly and which sample_id causes it."</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; The model has R² = 0.4558 and a dose slope of 2.5297. The plot shows one extreme high-response outlier, caused by sample_id S25.</span></span>
+<span></span>
+<span><span class="va">vis_agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span></span>
+<span>  <span class="st">"Refit the OLS model excluding that outlier in r_eval and report the new R-squared and slope in one sentence."</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Excluding S25, the model has R² = 0.9733 and a slope of 2.3585.</span></span>
+<span></span>
+<span><span class="va">vis_agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">vis_host</span><span class="op">)</span></span></code></pre></div>
+<figure><img src="reference/figures/readme-vision.png" alt="Dose-response plot rendered by R and visually inspected by Pi"><figcaption aria-hidden="true">
+Dose-response plot rendered by R and visually inspected by Pi
+</figcaption></figure><p>For custom R tools, pass <code><a href="reference/pi_tool.html">pi_tool()</a></code> or <code><a href="reference/pi_extension.html">pi_extension()</a></code> directly to <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code>:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_secret_formula</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool.html">pi_tool</a></span><span class="op">(</span></span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fl">42</span> <span class="op">+</span> <span class="fl">7</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"r_secret_formula"</span>,</span>
@@ -227,19 +260,21 @@
 <h2 id="id_4-literate-knitr-engines-pi--pish">4. Literate knitr engines (<code>{pi}</code> &amp; <code>{pish}</code>)<a class="anchor" aria-label="anchor" href="#id_4-literate-knitr-engines-pi--pish"></a>
 </h2>
 <p><code>{pi}</code> uses the chunk body as the prompt, prints the command invoked, fails the render on any non-zero exit, and weaves the reply in as a blockquote:</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
 <blockquote>
-<p>Literate programming combines code and explanatory prose into a document designed primarily for people to understand.</p>
+<p>Literate programming combines code and explanatory prose into a human-readable document that can generate both executable software and documentation.</p>
 </blockquote>
 <p><code>{pish}</code> runs fail-loud shell checks during document rendering and automatically fences valid JSON stdout:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"status"</span><span class="fu">:</span><span class="st">"ready"</span><span class="fu">,</span><span class="dt">"provider"</span><span class="fu">:</span><span class="st">"openai-codex"</span><span class="fu">,</span><span class="dt">"authType"</span><span class="fu">:</span><span class="st">"oauth"</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"status"</span><span class="fu">:</span><span class="st">"ready"</span><span class="fu">,</span><span class="dt">"provider"</span><span class="fu">:</span><span class="st">"openai-codex"</span><span class="fu">,</span><span class="dt">"authType"</span><span class="fu">:</span><span class="st">"oauth"</span><span class="fu">}</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="vignettes">Vignettes<a class="anchor" aria-label="anchor" href="#vignettes"></a>
 </h2>
 <ul>
+<li>
+<code><a href="articles/r-extensions-and-vision.html">vignette("r-extensions-and-vision", package = "piknit")</a></code> — <code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code>, <code><a href="reference/pi_image.html">pi_image()</a></code>, context offloading, closed-loop vision diagnostics, and authoring <code>pi -e</code> extensions in R.</li>
 <li>
 <code><a href="articles/literate-engines.html">vignette("literate-engines", package = "piknit")</a></code> — <code>{pi}</code>, <code>{pish}</code>, <code>pi_agent(backend = "cli")</code>, <code>files =</code>, and CLI maintenance helpers (<code><a href="reference/pi_cli.html">pi_models()</a></code>, <code><a href="reference/pi_cli.html">pi_install()</a></code>, <code><a href="reference/pi_cli.html">pi_update()</a></code>).</li>
 <li>

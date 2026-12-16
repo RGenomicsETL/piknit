@@ -11,7 +11,7 @@ Every output below is **evaluated live** against
 |----|----|
 | `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
 | [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md) | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
-| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md) | Register live R functions as agent tools — Pi bounces tool calls back into your running R session |
+| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md), [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md), [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md) | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device ([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)) for closed-loop vision |
 | [`pi_commands()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_skills()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_slash()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md) | List and invoke installed Pi slash commands, skills, and inspect active RPC state ([`pi_state()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)) |
 | `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
@@ -75,7 +75,7 @@ Pass `on_delta` to stream text deltas as they arrive:
 ``` r
 
 agent$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> stored
+#> stored.
 agent$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
 
@@ -86,7 +86,7 @@ reply <- agent$ask(
 )
 list(reply = as.character(reply), live_chunks = chunks)
 #> $reply
-#> [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or retries."
+#> [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or restarts."
 #> 
 #> $live_chunks
 #> [1] 2
@@ -165,13 +165,57 @@ agent$close()
 pi_durable_stop(host)
 ```
 
-## 3. Live R functions as agent tools (`pi_tool`)
+## 3. Persistent R workspace, statistics & closed-loop vision (`pi_r_extension`)
 
-Pass
+[`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md)
+gives Pi a persistent R environment (`r_ls`, `r_eval`) for context
+offloading and a headless graphics device (`r_plot`) that returns base64
+PNG blocks
+([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md))
+straight to vision-capable models:
+
+``` r
+
+ws <- new.env(parent = globalenv())
+set.seed(42)
+n <- 40
+x <- seq(1, 20, length.out = n)
+y <- 2.5 * x + 10 + rnorm(n, sd = 2)
+y[25] <- 140
+ws$assay <- data.frame(dose = x, response = y, sample_id = sprintf("S%02d", seq_len(n)))
+
+rext <- pi_r_extension(envir = ws, plot_dir = "man/figures")
+vis_host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", extensions = rext)
+vis_agent <- vis_host$agent(document = "README.Rmd")
+
+vis_agent$ask(paste(
+  "Inspect the workspace with r_ls, fit lm(response ~ dose, data = assay) with r_eval,",
+  "and draw a scatter plot with the OLS fit line using r_plot(filename = 'readme-vision.png').",
+  "Look at the rendered plot image and report in two sentences: (1) R-squared and slope,",
+  "(2) the visual anomaly and which sample_id causes it."
+))
+#> The model has R² = 0.4558 and a dose slope of 2.5297. The plot shows one extreme high-response outlier, caused by sample_id S25.
+
+vis_agent$ask(paste(
+  "Refit the OLS model excluding that outlier in r_eval and report the new R-squared and slope in one sentence."
+))
+#> Excluding S25, the model has R² = 0.9733 and a slope of 2.3585.
+
+vis_agent$close()
+pi_durable_stop(vis_host)
+```
+
+![Dose-response plot rendered by R and visually inspected by
+Pi](reference/figures/readme-vision.png)
+
+Dose-response plot rendered by R and visually inspected by Pi
+
+For custom R tools, pass
 [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
-objects to `pi_durable_start(tools = ...)`. Pi exposes them to the model
-as native tools and bounces every tool call straight back into your live
-R session during `ask()` / `wait()`:
+or
+[`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
+directly to
+[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md):
 
 ``` r
 
@@ -205,7 +249,8 @@ blockquote:
 ```
 
 > Literate programming combines code and explanatory prose into a
-> document designed primarily for people to understand.
+> human-readable document that can generate both executable software and
+> documentation.
 
 `{pish}` runs fail-loud shell checks during document rendering and
 automatically fences valid JSON stdout:
@@ -220,6 +265,12 @@ pi auth check --provider openai-codex --json --no-refresh
 
 ## Vignettes
 
+- [`vignette("r-extensions-and-vision", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/r-extensions-and-vision.md)
+  —
+  [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md),
+  [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md),
+  context offloading, closed-loop vision diagnostics, and authoring
+  `pi -e` extensions in R.
 - [`vignette("literate-engines", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/literate-engines.md)
   — `{pi}`, `{pish}`, `pi_agent(backend = "cli")`, `files =`, and CLI
   maintenance helpers
@@ -271,6 +322,10 @@ batching, and R tools.
   : Describe an R tool for a durable agent
 - [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
   : Author a Pi extension in R
+- [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md)
+  : Built-in R session & closed-loop vision extension for Pi
+- [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)
+  : Return a multimodal image block from an R tool
 - [`pi_command()`](https://rgenomicsetl.github.io/piknit/reference/pi_command.md)
   : Define a Pi slash command in R
 - [`pi_extension_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_dispatch.md)
@@ -349,3 +404,5 @@ Direct RPC streaming, transport/worker plumbing, and utilities.
   DuckDB](https://rgenomicsetl.github.io/piknit/articles/durable-execution.md):
 - [Structured Extraction and Resumable
   Batches](https://rgenomicsetl.github.io/piknit/articles/structured-and-batch.md):
+- [R Extensions, Context Offloading, and
+  Vision](https://rgenomicsetl.github.io/piknit/articles/r-extensions-and-vision.md):
