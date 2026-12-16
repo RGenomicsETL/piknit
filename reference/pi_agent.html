@@ -65,13 +65,17 @@ defaults passed to <code><a href="pi_stream.html">pi_stream()</a></code>. Per-tu
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>For the durable backend, a <code>pi_durable_agent</code> environment with
-<code>ask(prompt, request_id = NULL, ...)</code>, <code>stream(prompt, on_delta = NULL, ...)</code>, <code>steer(prompt, ...)</code>, <code>abort(...)</code>, <code>fork(at_entry_id = NULL)</code>,
-<code>entries(limit = 100L, cursor = NULL)</code>, <code>usage()</code>, <code>signal(name, payload = list(), task_id = NULL)</code>, and <code><a href="https://rdrr.io/r/base/connections.html" class="external-link">close()</a></code> methods. <code>ask()</code> and
-<code>stream()</code> return a <a href="pi_reply.html">pi_reply</a>. <code>fork()</code> updates <code>conversation_id</code> and
-returns the same client. <code>entries()</code> and <code>usage()</code> return data frames;
-the entries frame carries its pagination <code>cursor</code> as an attribute.
-<code>stream()</code> delivers persisted assistant text through <code>on_delta</code>; it does
-not expose live token events. Closing a client releases its transport,
+<code>submit(prompt, request_id = NULL, ...)</code> (non-blocking, returns a
+<code>pi_submission</code> handle), <code>wait(handle = NULL, timeout_ms = NULL)</code> (settles
+a submission and pumps any registered R <code>tools</code>), <code>ask(prompt, request_id = NULL, ...)</code> (<code>wait(submit(...))</code>), <code>stream(prompt, on_delta = NULL, ...)</code>, <code>steer(prompt, ...)</code>, <code>abort(...)</code>,
+<code>fork(at_entry_id = NULL)</code>, <code>entries(limit = 100L, cursor = NULL)</code>,
+<code>usage()</code>, <code>signal(name, payload = list(), task_id = NULL, key = NULL)</code>,
+and <code><a href="https://rdrr.io/r/base/connections.html" class="external-link">close()</a></code> methods. <code>ask()</code>, <code>wait()</code>, and <code>stream()</code> return a
+<a href="pi_reply.html">pi_reply</a>. <code>fork()</code> updates <code>conversation_id</code> and returns the same client.
+<code>entries()</code> and <code>usage()</code> return data frames; the entries frame carries its
+pagination <code>cursor</code> as an attribute. <code>stream()</code> delivers persisted assistant
+text through <code>on_delta</code>; live incremental streaming is available in the
+Node host (<code>streamDurableTurn()</code>). Closing a client releases its transport,
 not the durable conversation.</p>
     </div>
 

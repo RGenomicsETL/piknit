@@ -2,23 +2,54 @@
 
 ## piknit (development version)
 
-- Added a DuckDB-backed storage implementation (`DucknngStorage`) for
-  `@earendil-works/pi-durable` under `inst/node/piknit-durable/`,
-  verified against `registerStorageConformance` (`:memory:`,
-  file-backed, and reopen after every commit; 97/97 tests).
-- Added `DurableHost` (`submit`, `wait`, `events`, `signal`, `abort`,
-  `fork`, `entries`, `usage`, and whitelisted `dispatch`) tested offline
-  with `pi-ai`’s `faux` provider.
-- Added a thin `pi auth` CLI adapter (`createPiAuth`) so the durable
-  host delegates credential storage and OAuth refresh to Pi instead of
-  duplicating `auth.json` handling.
-- Added the R durable client API: `pi_agent(backend = "durable")`,
-  [`pi_tool()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool.md),
-  [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md),
-  and
-  [`pi_durable_transport()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_transport.md)
-  (`Rducknng`-backed with injectable transport for offline `tinytest`
-  coverage).
+- **DuckDB durable backend (`inst/node/piknit-durable/`)**:
+  - `DucknngStorage` implementing `@earendil-works/pi-durable@1.10.0`’s
+    17-method `Storage` interface over plain DuckDB tables (97/97
+    `registerStorageConformance` tests across `:memory:`, file-backed,
+    and close+reopen after every commit).
+  - `DurableHost`, `openDurableEndpoint()` (NNG JSON-RPC over
+    `ducknng`), `createPiAuth()` (`pi auth` CLI delegation),
+    `createParkedRTool()` + `ParkedJobQueue`, and `observeLiveText()` /
+    `streamDurableTurn()`.
+- **R durable client & host lifecycle**:
+  - [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md),
+    [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md),
+    [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md),
+    and
+    [`pi_durable_stop()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.md)
+    (with `--faux` offline mode, `--pi-bin` propagation, and safe
+    `.piknit-durable-managed` ownership checks).
+  - `pi_agent(backend = "durable")` with non-blocking
+    `submit()`/`wait()`, automatic R-tool proxy loop
+    (`pi_durable_start(tools = ...)`), `fork()`, `entries()`, and
+    `usage()` data frames.
+  - `{pi}` knitr engine now supports `backend = "durable"` with
+    deterministic
+    [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md);
+    `{pish}` now honours `eval = FALSE`.
+- **Structured output, resumable batches, & CLI updates**:
+  - `pi_type_*()` JSON Schema builders,
+    [`pi_parse_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_parse_structured.md),
+    [`pi_ask_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_ask_structured.md),
+    and concurrent resumable
+    [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md).
+  - Updated
+    [`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+    and
+    [`pi_stream()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_stream.md)
+    with `files =` (`@<path>` passthrough), current Pi CLI
+    isolation/tool/prompt flags, `extra_args`, and `agent_settled`.
+  - Added thin Pi CLI maintenance helpers:
+    [`pi_cli()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_install()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_remove()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_update()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_list()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_models()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+    [`pi_auth_check()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md).
+  - Added hex sticker (`man/figures/logo.png`) and 3 pre-compiled live
+    vignettes (`literate-engines`, `durable-execution`,
+    `structured-and-batch`).
 
 ## piknit 0.1.2
 

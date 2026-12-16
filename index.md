@@ -9,14 +9,40 @@ checks, and a DuckDB-backed durable round-trip.
 
 ## Install
 
+### Basic (CLI & knitr engines)
+
 ``` r
 
 # remotes::install_github("sounkou-bioinfo/piknit")
 library(piknit)
 ```
 
-Needs the `pi` CLI on `PATH`. Configure defaults with
-`options(piknit.model = ..., piknit.provider = ...)` or `PIKNIT_PI`.
+Needs the `pi` CLI on `PATH`
+(`npm install -g @earendil-works/pi-coding-agent` and
+`pi auth login <provider>`). Configure defaults with
+`options(piknit.model = "provider/id")` or `PIKNIT_PI`.
+
+### Durable backend (DuckDB + NNG + live R tools + resumable batches)
+
+``` r
+
+install.packages(c("processx", "DBI", "jsonlite"))
+# Install Rducknng from RGenomicsETL (https://github.com/RGenomicsETL/ducknng)
+# remotes::install_github("RGenomicsETL/ducknng", subdir = "r/Rducknng")
+
+library(piknit)
+pi_durable_setup()   # installs Node dependencies into a writable user cache dir
+pi_durable_doctor()  # verifies node >= 22.19, pi auth, Rducknng, ducknng, and deps
+```
+
+Quick offline smoke test (zero API calls):
+
+``` r
+
+host <- pi_durable_start(extra_args = "--faux")
+host$agent()$ask("hello durable")
+pi_durable_stop(host)
+```
 
 ## 1. Live `{pi}` engine
 
@@ -29,8 +55,8 @@ weaves the real reply in as a blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming presents code and its explanation together as a
-> human-readable narrative.
+> Literate programming is writing software as a human-readable
+> explanation interwoven with executable code.
 
 ## 2. Fail-loud `{pish}` engine
 
@@ -67,7 +93,7 @@ reply <- pi_stream(
 deltas
 #> [1] 6
 reply
-#> To ensure instructions remain accurate.
+#> Tests keep documented behavior accurate.
 ```
 
 ### Multi-turn session memory (`pi_session`)
@@ -76,7 +102,7 @@ reply
 
 s <- pi_session()
 s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> Warning: No project session found with id 'piknit-1797455160-508896'; creating a new session with that id.
+#> Warning: No project session found with id 'piknit-1797455818-701234'; creating a new session with that id.
 #> stored.
 s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
@@ -118,7 +144,9 @@ pi_durable_doctor()
 #> [ OK ] pi        /root/bin/pi
 #> [ OK ] pi auth   openai-codex/gpt-5.6-sol ready
 #> [ OK ] Rducknng  0.1.2.9000.0.1.2
+#> [ OK ] R deps    processx, DBI, jsonlite
 #> [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension
+#> [ OK ] npm       /root/.nvm/versions/node/v24.14.1/bin/npm
 #> [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable
 ```
 
@@ -137,6 +165,39 @@ pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 #> 
 #> $paradigm
 #> [1] "literate"
+```
+
+### Non-blocking `submit()`/`wait()` and concurrent `pi_map()`
+
+`agent$submit()` returns a `pi_submission` handle immediately without
+blocking R; `agent$wait()` settles it (and automatically pumps any
+registered R tools).
+[`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+submits all prompts upfront (`concurrent = TRUE`) with deterministic
+per-item `requestId`s so interrupted batches resume from DuckDB without
+re-paying completed rows.
+
+[`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md)
+defaults to a local `ipc://` socket beside the DuckDB file and forwards
+any `ducknng` NNG URL passed to `listen =` / `url =`.
+
+``` r
+
+host <- pi_durable_start(extra_args = "--faux")
+agent <- host$agent(document = "README.Rmd")
+
+# Non-blocking submit -> collect in any order
+h1 <- agent$submit("first task", label = "t1")
+h2 <- agent$submit("second task", label = "t2")
+c(as.character(agent$wait(h2)), as.character(agent$wait(h1)))
+#> [1] "faux: second task" "faux: first task"
+
+# Concurrent durable fan-out
+unlist(lapply(pi_map(agent, c("alpha", "beta", "gamma")), as.character))
+#> [1] "faux: alpha" "faux: beta"  "faux: gamma"
+
+agent$close()
+pi_durable_stop(host)
 ```
 
 ### R functions as live agent tools (`pi_tool`)

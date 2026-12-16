@@ -34,10 +34,30 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="piknit-development-version">piknit (development version)<a class="anchor" aria-label="anchor" href="#piknit-development-version"></a></h2>
-<ul><li>Added a DuckDB-backed storage implementation (<code>DucknngStorage</code>) for <code>@earendil-works/pi-durable</code> under <code>inst/node/piknit-durable/</code>, verified against <code>registerStorageConformance</code> (<code>:memory:</code>, file-backed, and reopen after every commit; 97/97 tests).</li>
-<li>Added <code>DurableHost</code> (<code>submit</code>, <code>wait</code>, <code>events</code>, <code>signal</code>, <code>abort</code>, <code>fork</code>, <code>entries</code>, <code>usage</code>, and whitelisted <code>dispatch</code>) tested offline with <code>pi-ai</code>’s <code>faux</code> provider.</li>
-<li>Added a thin <code>pi auth</code> CLI adapter (<code>createPiAuth</code>) so the durable host delegates credential storage and OAuth refresh to Pi instead of duplicating <code>auth.json</code> handling.</li>
-<li>Added the R durable client API: <code>pi_agent(backend = "durable")</code>, <code><a href="../reference/pi_tool.html">pi_tool()</a></code>, <code><a href="../reference/pi_durable_request_id.html">pi_durable_request_id()</a></code>, and <code><a href="../reference/pi_durable_transport.html">pi_durable_transport()</a></code> (<code>Rducknng</code>-backed with injectable transport for offline <code>tinytest</code> coverage).</li>
+<ul><li>
+<strong>DuckDB durable backend (<code>inst/node/piknit-durable/</code>)</strong>:
+<ul><li>
+<code>DucknngStorage</code> implementing <code>@earendil-works/pi-durable@1.10.0</code>’s 17-method <code>Storage</code> interface over plain DuckDB tables (97/97 <code>registerStorageConformance</code> tests across <code>:memory:</code>, file-backed, and close+reopen after every commit).</li>
+<li>
+<code>DurableHost</code>, <code>openDurableEndpoint()</code> (NNG JSON-RPC over <code>ducknng</code>), <code>createPiAuth()</code> (<code>pi auth</code> CLI delegation), <code>createParkedRTool()</code> + <code>ParkedJobQueue</code>, and <code>observeLiveText()</code> / <code>streamDurableTurn()</code>.</li>
+</ul></li>
+<li>
+<strong>R durable client &amp; host lifecycle</strong>:
+<ul><li>
+<code><a href="../reference/pi_durable_doctor.html">pi_durable_doctor()</a></code>, <code><a href="../reference/pi_durable_setup.html">pi_durable_setup()</a></code>, <code><a href="../reference/pi_durable_start.html">pi_durable_start()</a></code>, and <code><a href="../reference/pi_durable_stop.html">pi_durable_stop()</a></code> (with <code>--faux</code> offline mode, <code>--pi-bin</code> propagation, and safe <code>.piknit-durable-managed</code> ownership checks).</li>
+<li>
+<code>pi_agent(backend = "durable")</code> with non-blocking <code>submit()</code>/<code>wait()</code>, automatic R-tool proxy loop (<code>pi_durable_start(tools = ...)</code>), <code>fork()</code>, <code>entries()</code>, and <code>usage()</code> data frames.</li>
+<li>
+<code>{pi}</code> knitr engine now supports <code>backend = "durable"</code> with deterministic <code><a href="../reference/pi_durable_request_id.html">pi_durable_request_id()</a></code>; <code>{pish}</code> now honours <code>eval = FALSE</code>.</li>
+</ul></li>
+<li>
+<strong>Structured output, resumable batches, &amp; CLI updates</strong>:
+<ul><li>
+<code>pi_type_*()</code> JSON Schema builders, <code><a href="../reference/pi_parse_structured.html">pi_parse_structured()</a></code>, <code><a href="../reference/pi_ask_structured.html">pi_ask_structured()</a></code>, and concurrent resumable <code><a href="../reference/pi_map.html">pi_map()</a></code>.</li>
+<li>Updated <code><a href="../reference/pi_run.html">pi_run()</a></code> and <code><a href="../reference/pi_stream.html">pi_stream()</a></code> with <code>files =</code> (<code>@&lt;path&gt;</code> passthrough), current Pi CLI isolation/tool/prompt flags, <code>extra_args</code>, and <code>agent_settled</code>.</li>
+<li>Added thin Pi CLI maintenance helpers: <code><a href="../reference/pi_cli.html">pi_cli()</a></code>, <code><a href="../reference/pi_cli.html">pi_install()</a></code>, <code><a href="../reference/pi_cli.html">pi_remove()</a></code>, <code><a href="../reference/pi_cli.html">pi_update()</a></code>, <code><a href="../reference/pi_cli.html">pi_list()</a></code>, <code><a href="../reference/pi_cli.html">pi_models()</a></code>, <code><a href="../reference/pi_cli.html">pi_auth_check()</a></code>.</li>
+<li>Added hex sticker (<code>man/figures/logo.png</code>) and 3 pre-compiled live vignettes (<code>literate-engines</code>, <code>durable-execution</code>, <code>structured-and-batch</code>).</li>
+</ul></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.2" id="piknit-012">piknit 0.1.2<a class="anchor" aria-label="anchor" href="#piknit-012"></a></h2>
