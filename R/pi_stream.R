@@ -22,7 +22,13 @@
 #' pi_stream("Explain content-addressed storage in two sentences.")
 #' }
 pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
-                      session = NULL, thinking = NULL, timeout = 300, dir = NULL,
+                      no_extensions = FALSE, session = NULL, thinking = NULL,
+                      tools = NULL, exclude_tools = NULL, no_tools = FALSE,
+                      no_builtin_tools = FALSE, skill = NULL, no_skills = FALSE,
+                      no_mcp = FALSE, no_context_files = FALSE,
+                      system_prompt = NULL, append_system_prompt = NULL,
+                      session_dir = NULL, agent_dir = NULL, approve = NULL,
+                      extra_args = character(), timeout = 300, dir = NULL,
                       on_delta = function(text) cat(text), on_event = NULL,
                       pi_bin = .pi_bin()) {
   if (!requireNamespace("processx", quietly = TRUE) ||
@@ -33,12 +39,21 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
     old <- setwd(dir)
     on.exit(setwd(old), add = TRUE)
   }
-  model <- model %||% getOption("piknit.model", "gpt-5.3-codex-spark")
-  provider <- provider %||% getOption("piknit.provider", "openai-codex")
-  args <- c("--mode", "rpc", "--provider", provider, "--model", model)
-  if (!is.null(thinking)) args <- c(args, "--thinking", thinking)
-  for (e in extension) args <- c(args, "-e", e)
-  if (is.null(session)) args <- c(args, "--no-session") else args <- c(args, "--session-id", session)
+  model <- model %||% getOption("piknit.model")
+  provider <- provider %||% getOption("piknit.provider")
+  args <- c(
+    "--mode", "rpc",
+    .pi_cli_args(
+      model = model, provider = provider, extension = extension,
+      no_extensions = no_extensions, session = session, thinking = thinking,
+      tools = tools, exclude_tools = exclude_tools, no_tools = no_tools,
+      no_builtin_tools = no_builtin_tools, skill = skill, no_skills = no_skills,
+      no_mcp = no_mcp, no_context_files = no_context_files,
+      system_prompt = system_prompt, append_system_prompt = append_system_prompt,
+      session_dir = session_dir, agent_dir = agent_dir, approve = approve,
+      extra_args = extra_args, quote = FALSE
+    )
+  )
 
   proc <- processx::process$new(pi_bin, args, stdin = "|", stdout = "|", stderr = "|")
   on.exit(if (proc$is_alive()) proc$kill(), add = TRUE)
@@ -69,7 +84,7 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
           if (!is.null(on_delta)) on_delta(d)
         }
       }
-      if (identical(ev$type, "agent_end")) {
+      if (identical(ev$type, "agent_settled") || identical(ev$type, "agent_end")) {
         done <- TRUE
         break
       }

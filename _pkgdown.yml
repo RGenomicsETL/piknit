@@ -2,6 +2,12 @@ url: https://sounkou-bioinfo.github.io/piknit/
 template:
   bootstrap: 5
 
+articles:
+  - title: Guides
+    contents:
+      - literate-engines
+      - durable-backend
+
 reference:
   - title: Embed the agent in R
     desc: Drive a live Pi coding agent from R — one turn, a streaming turn, or a session.

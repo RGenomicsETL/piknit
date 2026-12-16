@@ -1,7 +1,7 @@
 
-<!-- README.md is generated from README.Rmd — edit that file, then rmarkdown::render("README.Rmd"). -->
+<!-- README.md is generated from README.Rmd — edit that file, then run `make rdm`. -->
 
-# piknit
+# piknit <img src="man/figures/logo.png" align="right" height="139" alt="piknit hex sticker" />
 
 <!-- badges: start -->
 
@@ -9,24 +9,12 @@
 v2+](https://img.shields.io/badge/License-GPL%20v2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 <!-- badges: end -->
 
-**A way to embed the [Pi](https://github.com/earendil-works) coding
-agent in R.** Drive a live agent from R with a small scripting API —
-`pi_run()` for one turn, `pi_session()` for a memory-keeping multi-turn
-session — or drop it straight into R Markdown / Quarto through knitr
-engines that run a *live* agent (and fail-loud shell commands) at render
-time, weaving the agent’s real replies and command output into the
-document. **Rendering becomes an integration test**: a stale claim or a
-broken command fails the build. Same idea as `leanknit` and `duckknit`,
-pointed at an agent.
+**Embed the [Pi](https://github.com/earendil-works) coding agent in R —
+and turn document rendering into an executable integration test.**
 
-Two ways to use it:
-
-- **As an R binding** — `pi_run()` / `pi_session()` call a Pi agent from
-  any R script, app, or pipeline; the agent (with its tools and
-  extensions) becomes a function you call and whose reply you keep.
-- **As literate engines** — ```` ```{pi} ```` and ```` ```{pish} ````
-  chunks put a live agent and fail-loud commands into a rendered
-  document.
+Every code block below is **evaluated live** when this README renders:
+live Pi turns, live RPC streaming, multi-turn memory recall, fail-loud
+shell checks, and a real DuckDB-backed durable round-trip.
 
 ## Install
 
@@ -35,141 +23,200 @@ Two ways to use it:
 library(piknit)
 ```
 
-Needs the `pi` CLI on the `PATH`. Set defaults with
-`options(piknit.model=, piknit.provider=)` or the `PIKNIT_PI` env var.
+Needs the `pi` CLI on `PATH`. Configure defaults with
+`options(piknit.model = ..., piknit.provider = ...)` or `PIKNIT_PI`.
 
-## Call the agent from R
+## 1. Live `{pi}` engine
 
-The agent is a function you call; its reply is a character vector you
-keep — run live when this README renders:
-
-``` r
-reply <- pi_run("In one sentence, what is a coding agent?")
-reply
-```
-
-    A coding agent is an AI system that can inspect, modify, and test software to complete development tasks.
-
-Point it at an extension (`extension = "path/to/index.ts"`) to give the
-agent tools. That is the whole embedding: `pi_run()` is one turn,
-`pi_session()` is a memory-keeping conversation, and the knitr engines
-below are just these calls wired into a render.
-
-## The `pi` engine — the chunk body is the prompt
-
-Write a prompt in a ```` ```{pi} ```` chunk; at render time a live agent
-turn runs and its reply is woven in under the exact command used. A
-small, fast model (set via `options(piknit.model = ...)`) keeps a live
-turn to seconds.
-
-    ```{pi}
-    In one sentence, what is literate programming?
-    ```
+The chunk body is the prompt. At render time, `piknit` runs Pi, prints
+the exact command invoked, fails the render on any non-zero exit, and
+weaves the real reply in as a blockquote:
 
 ``` sh
 'pi' --provider 'openai-codex' --model 'gpt-5.6-sol' --no-session -p \
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming is writing software as a human-readable
-> explanation interwoven with executable code.
+> Literate programming is an approach that interweaves human-readable
+> explanations with executable source code.
 
-## The `pish` engine — fail-loud shell
+## 2. Fail-loud `{pish}` engine
 
-Run a command; a non-zero exit **stops the render** (never bakes a
-failure as an answer), and JSON output is fenced for highlighting.
+Any non-zero exit stops the render (never baking a failure into the
+output). Valid JSON stdout is automatically fenced as `json`:
 
-    ```{pish}
-    node --version
-    ```
+``` sh
+printf '{"package":"piknit","engine":"pish","fail_loud":true}\n'
+```
 
-## Set the project root
+``` json
+{"package":"piknit","engine":"pish","fail_loud":true}
+```
 
-pi treats its working directory as the **project root** — what scopes
-the agent’s file tools and where relative extension / skill / manifest
-paths resolve. Point any call at a root with `dir`:
+## 3. One-shot, streaming, and multi-turn R API
+
+`pi_run()` returns a classed `pi_reply`; `pi_stream()` streams assistant
+deltas over `pi --mode rpc`; `pi_session()` keeps conversation memory
+across turns via `--session-id`:
 
 ``` r
-pi_run(
-  "Count variants by consequence in examples/variant-counts/manifest.json.",
-  dir = "~/pi-bio-agent",
-  extension = "extensions/pi-coding-agent/index.ts"
+# Blocking one-shot turn
+pi_run("In one short sentence, what is a coding agent?")
+```
+
+    A coding agent is an AI that autonomously inspects, modifies, and tests software.
+
+``` r
+# Streaming turn over --mode rpc (counting live text deltas)
+deltas <- 0L
+streamed <- pi_stream(
+  "Reply in five words: why test docs?",
+  on_delta = function(chunk) deltas <<- deltas + 1L
 )
+cat(sprintf("Received %d live delta chunks:\n", deltas))
 ```
 
-## Stream the response
-
-Because pi’s `--mode rpc` emits JSON events as they happen,
-`pi_stream()` delivers the reply incrementally — assistant text as
-deltas, every event to a callback — ending on pi’s `agent_end`:
+    Received 7 live delta chunks:
 
 ``` r
-pi_stream("Explain content-addressed storage in two sentences.")          # prints as it is typed
-pi_stream("...", on_event = function(ev) if (ev$type == "turn_end") message("done"))
+streamed
 ```
 
-## A persistent session across chunks
-
-`pi_session()` gives successive turns shared conversation memory (via a
-stable `--session-id`) without holding a long-lived process, so an
-earlier chunk’s result is in scope later:
+    Ensure documentation remains accurate and executable.
 
 ``` r
-s <- pi_session(dir = "~/pi-bio-agent", extension = "extensions/pi-coding-agent/index.ts")
-s$ask("Load examples/variant-counts/manifest.json and count variants by consequence.")
-s$ask("Now express the same counts as percentages.")  # remembers the table above
+# Multi-turn session memory across calls
+s <- pi_session()
+s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
 ```
 
-## Durable backend (`@earendil-works/pi-durable` + DuckDB)
+    Warning: No project session found with id 'piknit-1797450057-74234'; creating a new session with that id.
+    stored.
 
-For literate rendering, a **durable** backend is the right default
-target:
+``` r
+s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
+```
 
-- **Idempotent chunks** —
-  `pi_durable_request_id(document, label, prompt, model)` derives a
-  stable `requestId` so re-rendering after a crash returns the stored
-  answer instead of paying for the same turn twice.
-- **Parked R tools** —
-  `pi_tool(fn, name, description, params, replay = c("safe", "unsafe"))`
-  declares R tools with explicit replay semantics.
-- **Plain DuckDB tables** — `inst/node/piknit-durable` implements
+    QUARTZ-9
+
+## 4. Durable backend (`@earendil-works/pi-durable` + DuckDB)
+
+For literate rendering, **durable execution** is the target
+architecture:
+
+- **Idempotent chunks**: `pi_durable_request_id()` hashes
+  `(document, label, prompt, model)` so re-rendering after a crash
+  returns the stored answer instead of paying twice.
+- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))`
+  declares explicit replay semantics for R tools.
+- **Plain DuckDB tables**: `inst/node/piknit-durable` implements
   `@earendil-works/pi-durable`’s 17-method `Storage` interface directly
   on DuckDB (`DucknngStorage`, passing 97/97
   `registerStorageConformance` tests including close/reopen after every
-  commit) plus `DurableHost` and a `CredentialStore` delegating to
-  `pi auth`.
+  commit), `DurableHost`, and `createPiAuth()` delegating credential
+  resolution to `pi auth`.
 
-The CLI `pi` backend remains available for chunks that depend on
-existing `pi` CLI extensions (`-e`, `settings.json` packages), since
-`@earendil-works/pi-durable` has a separate extension API.
+### Live DuckDB durable host round-trip (idempotency + reopen)
+
+The chunk below runs `openDurableHost()` against a temporary file-backed
+DuckDB database with `pi-ai`’s offline `faux` provider, submits the same
+`requestId` twice, closes and reopens the database, and queries the
+underlying DuckDB tables directly:
+
+``` r
+script <- '
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
+import { openDurableHost } from "./src/index.ts";
+
+const dir = await mkdtemp(join(tmpdir(), "piknit-readme-"));
+const db = join(dir, "durable.duckdb");
+try {
+  const faux = fauxProvider({ provider: "faux", models: [{ id: "m1" }] });
+  faux.setResponses([fauxAssistantMessage("Cached durable answer from DuckDB.")]);
+
+  const h1 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
+  const reqId = "piknit-readme-chunk-1";
+  const first = await h1.submit({ prompt: "Summarize results", requestId: reqId });
+  const waited = await h1.wait({ submissionId: first.submissionId });
+  const replay = await h1.submit({ prompt: "Summarize results", requestId: reqId });
+  await h1.close();
+
+  // Reopen the same DuckDB file and inspect persisted tables directly
+  const h2 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
+  const afterReopen = await h2.submit({ prompt: "Summarize results", requestId: reqId });
+  const reader = await h2.storage.duckdbConnection.runAndReadAll(`
+    SELECT
+      (SELECT COUNT(*) FROM durable_conversations) AS conversations,
+      (SELECT COUNT(*) FROM durable_entries) AS entries,
+      (SELECT COUNT(*) FROM durable_submissions) AS submissions
+  `);
+  const [counts] = reader.getRowObjects();
+  console.log(JSON.stringify({
+    reply: waited.reply,
+    same_submission_on_replay: first.submissionId === replay.submissionId,
+    same_submission_after_reopen: first.submissionId === afterReopen.submissionId,
+    duckdb_tables: {
+      conversations: Number(counts.conversations),
+      entries: Number(counts.entries),
+      submissions: Number(counts.submissions)
+    }
+  }, null, 2));
+  await h2.close();
+} finally {
+  await rm(dir, { recursive: true, force: true });
+}
+'
+out <- local({
+  old <- setwd("inst/node/piknit-durable")
+  on.exit(setwd(old), add = TRUE)
+  system2("node", c("--experimental-strip-types", "--input-type=module"),
+          input = script, stdout = TRUE)
+})
+if (!is.null(attr(out, "status")) && attr(out, "status") != 0L) stop("Durable node check failed")
+cat(out, sep = "\n")
+```
+
+    {
+      "reply": "Cached durable answer from DuckDB.",
+      "same_submission_on_replay": true,
+      "same_submission_after_reopen": true,
+      "duckdb_tables": {
+        "conversations": 1,
+        "entries": 2,
+        "submissions": 1
+      }
+    }
+
+### Live R durable client
 
 ``` r
 req_id <- pi_durable_request_id("README.Rmd", "summary", "Summarize the run", model = "gpt-5.6-sol")
-req_id
-```
-
-    [1] "piknit-79875da9c7d856884b58742a076dc3be"
-
-``` r
 tool <- pi_tool(
   fn = function(x) mean(x),
   name = "r_mean",
   description = "Compute the arithmetic mean of a numeric vector",
   replay = "safe"
 )
-tool$replay
+c(request_id = req_id, tool_name = tool$name, replay = tool$replay)
 ```
 
-    [1] "safe"
+                                   request_id 
+    "piknit-79875da9c7d856884b58742a076dc3be" 
+                                    tool_name 
+                                     "r_mean" 
+                                       replay 
+                                       "safe" 
 
-## Why
+## Vignettes
 
-Docs that *run* don’t drift. Pointing the render at a live agent turns a
-README, a vignette, or a tutorial into a real end-to-end test of the
-agent, its tools, and the claims you make about them — the discipline
-that caught real bugs while building
-[pi-bio-agent](https://github.com/sounkou-bioinfo/pi-bio-agent),
-piknit’s first user.
+- `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`,
+  `pi_run()`, `pi_stream()`, and `pi_session()`.
+- `vignette("durable-backend", package = "piknit")` — `DucknngStorage`,
+  `pi_agent(backend = "durable")`, idempotent `requestId`s, and parked R
+  tools.
 
 ## License
 

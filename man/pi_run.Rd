@@ -12,6 +12,20 @@ pi_run(
   no_extensions = FALSE,
   session = NULL,
   thinking = NULL,
+  tools = NULL,
+  exclude_tools = NULL,
+  no_tools = FALSE,
+  no_builtin_tools = FALSE,
+  skill = NULL,
+  no_skills = FALSE,
+  no_mcp = FALSE,
+  no_context_files = FALSE,
+  system_prompt = NULL,
+  append_system_prompt = NULL,
+  session_dir = NULL,
+  agent_dir = NULL,
+  approve = NULL,
+  extra_args = character(),
   timeout = 300,
   dir = NULL,
   pi_bin = .pi_bin()
@@ -20,12 +34,12 @@ pi_run(
 \arguments{
 \item{prompt}{The user prompt (a single string).}
 
-\item{model}{Model pattern or ID. Defaults to \code{getOption("piknit.model")},
-then "gpt-5.3-codex-spark" — a small, fast model keeps a live turn to
-seconds, so a whole document renders as a real integration test.}
+\item{model}{Model pattern or ID (supports \code{"provider/id"} and
+\code{"provider/id:thinking"}). Defaults to \code{getOption("piknit.model")}; when
+\code{NULL}, Pi uses its own configured default model.}
 
-\item{provider}{Provider id. Defaults to \code{getOption("piknit.provider")},
-then "openai-codex".}
+\item{provider}{Optional provider id. Defaults to \code{getOption("piknit.provider")}.
+In Pi, \code{--provider} requires \code{--model}.}
 
 \item{extension}{Optional character vector of extension entrypoints, passed
 as repeated \code{-e} flags (e.g. a Pi coding-agent extension that exposes tools).}
@@ -37,7 +51,40 @@ explicit \code{extension} entrypoints.}
 conversation memory (a persistent session across chunks); when \code{NULL}
 (default) the turn is ephemeral (\code{--no-session}). See \code{\link[=pi_session]{pi_session()}}.}
 
-\item{thinking}{Optional thinking level (e.g. "high"), for models that support it.}
+\item{thinking}{Optional thinking level (\code{"off"}, \code{"minimal"}, \code{"low"},
+\code{"medium"}, \code{"high"}, \code{"xhigh"}, \code{"max"}).}
+
+\item{tools}{Optional character vector of allowed tool names/patterns (\code{--tools}).}
+
+\item{exclude_tools}{Optional character vector of denied tool names/patterns (\code{--exclude-tools}).}
+
+\item{no_tools}{When \code{TRUE}, disable all tools (\code{--no-tools}).}
+
+\item{no_builtin_tools}{When \code{TRUE}, disable built-in tools while keeping
+extension/custom tools (\code{--no-builtin-tools}).}
+
+\item{skill}{Optional character vector of skill files/directories (\code{--skill}).}
+
+\item{no_skills}{When \code{TRUE}, disable skill discovery (\code{--no-skills}).}
+
+\item{no_mcp}{When \code{TRUE}, disable built-in MCP servers (\code{--no-mcp}).}
+
+\item{no_context_files}{When \code{TRUE}, skip \code{AGENTS.md} / \code{CLAUDE.md} discovery
+(\code{--no-context-files}).}
+
+\item{system_prompt}{Optional replacement system prompt (\code{--system-prompt}).}
+
+\item{append_system_prompt}{Optional character vector appended to the system
+prompt (\code{--append-system-prompt}).}
+
+\item{session_dir}{Optional directory for session storage (\code{--session-dir}).}
+
+\item{agent_dir}{Optional config directory for settings/auth (\code{--agent-dir}).}
+
+\item{approve}{Optional logical: \code{TRUE} passes \code{--approve}, \code{FALSE} passes
+\code{--no-approve}.}
+
+\item{extra_args}{Optional character vector of additional raw CLI arguments.}
 
 \item{timeout}{Seconds before the turn is killed (default 300).}
 

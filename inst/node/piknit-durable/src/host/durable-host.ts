@@ -70,14 +70,21 @@ function replyText(entry: EntryRecord | undefined): string {
 
 /** A single writer owning a Harness and its DuckDB storage. */
 export class DurableHost {
+	readonly harness: Harness;
+	readonly storage: DucknngStorage;
+	private readonly options: DurableHostOptions;
 	private closing?: Promise<void>;
 	private submissions: Promise<unknown> = Promise.resolve();
 
 	constructor(
-		readonly harness: Harness,
-		readonly storage: DucknngStorage,
-		private readonly options: DurableHostOptions,
-	) {}
+		harness: Harness,
+		storage: DucknngStorage,
+		options: DurableHostOptions,
+	) {
+		this.harness = harness;
+		this.storage = storage;
+		this.options = options;
+	}
 
 	private async conversation(conversationId?: number, admitted = false): Promise<Conversation> {
 		if (this.closing && !admitted) throw new Error("DurableHost is closed");

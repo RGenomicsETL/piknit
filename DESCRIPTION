@@ -20,12 +20,14 @@ Imports:
     utils
 Suggests:
     DBI,
-    Rducknng,
     rmarkdown,
     pkgdown,
     processx,
     jsonlite,
     tinytest
+Enhances:
+    Rducknng
+VignetteBuilder: knitr
 URL: https://github.com/sounkou-bioinfo/piknit
 BugReports: https://github.com/sounkou-bioinfo/piknit/issues
 SystemRequirements: pi (the Pi coding agent CLI) available on the PATH

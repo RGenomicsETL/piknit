@@ -1,3 +1,44 @@
+# Build shared Pi CLI flags for pi_run(), pi_stream(), and the `pi` knitr engine.
+.pi_cli_args <- function(model = NULL, provider = NULL, extension = NULL,
+                         no_extensions = FALSE, session = NULL, thinking = NULL,
+                         tools = NULL, exclude_tools = NULL, no_tools = FALSE,
+                         no_builtin_tools = FALSE, skill = NULL, no_skills = FALSE,
+                         no_mcp = FALSE, no_context_files = FALSE,
+                         system_prompt = NULL, append_system_prompt = NULL,
+                         session_dir = NULL, agent_dir = NULL, approve = NULL,
+                         extra_args = character(), quote = FALSE) {
+  q <- if (quote) shQuote else identity
+  args <- character()
+  if (!is.null(provider)) args <- c(args, "--provider", q(provider))
+  if (!is.null(model)) args <- c(args, "--model", q(model))
+  if (!is.null(thinking)) args <- c(args, "--thinking", q(thinking))
+  if (isTRUE(no_extensions)) args <- c(args, "--no-extensions")
+  for (e in extension) args <- c(args, "-e", q(e))
+  if (isTRUE(no_tools)) args <- c(args, "--no-tools")
+  if (isTRUE(no_builtin_tools)) args <- c(args, "--no-builtin-tools")
+  if (!is.null(tools)) args <- c(args, "--tools", q(paste(tools, collapse = ",")))
+  if (!is.null(exclude_tools)) {
+    args <- c(args, "--exclude-tools", q(paste(exclude_tools, collapse = ",")))
+  }
+  if (isTRUE(no_skills)) args <- c(args, "--no-skills")
+  for (s in skill) args <- c(args, "--skill", q(s))
+  if (isTRUE(no_mcp)) args <- c(args, "--no-mcp")
+  if (isTRUE(no_context_files)) args <- c(args, "--no-context-files")
+  if (!is.null(system_prompt)) args <- c(args, "--system-prompt", q(system_prompt))
+  for (ap in append_system_prompt) args <- c(args, "--append-system-prompt", q(ap))
+  if (!is.null(session_dir)) args <- c(args, "--session-dir", q(session_dir))
+  if (!is.null(agent_dir)) args <- c(args, "--agent-dir", q(agent_dir))
+  if (isTRUE(approve)) args <- c(args, "--approve")
+  if (identical(approve, FALSE)) args <- c(args, "--no-approve")
+  if (is.null(session)) {
+    args <- c(args, "--no-session")
+  } else {
+    args <- c(args, "--session-id", q(session))
+  }
+  if (length(extra_args)) args <- c(args, as.character(extra_args))
+  args
+}
+
 #' Run one turn of a live Pi agent
 #'
 #' Spawns the Pi CLI in non-interactive print mode (`-p`) and returns its reply
@@ -5,11 +46,11 @@
 #' the `pi` knitr engine is built on; call it directly for scripting.
 #'
 #' @param prompt The user prompt (a single string).
-#' @param model Model pattern or ID. Defaults to `getOption("piknit.model")`,
-#'   then "gpt-5.3-codex-spark" — a small, fast model keeps a live turn to
-#'   seconds, so a whole document renders as a real integration test.
-#' @param provider Provider id. Defaults to `getOption("piknit.provider")`,
-#'   then "openai-codex".
+#' @param model Model pattern or ID (supports `"provider/id"` and
+#'   `"provider/id:thinking"`). Defaults to `getOption("piknit.model")`; when
+#'   `NULL`, Pi uses its own configured default model.
+#' @param provider Optional provider id. Defaults to `getOption("piknit.provider")`.
+#'   In Pi, `--provider` requires `--model`.
 #' @param extension Optional character vector of extension entrypoints, passed
 #'   as repeated `-e` flags (e.g. a Pi coding-agent extension that exposes tools).
 #' @param no_extensions When `TRUE`, disable extension discovery before loading
@@ -17,7 +58,26 @@
 #' @param session Optional session id. When set, turns that share the id share
 #'   conversation memory (a persistent session across chunks); when `NULL`
 #'   (default) the turn is ephemeral (`--no-session`). See [pi_session()].
-#' @param thinking Optional thinking level (e.g. "high"), for models that support it.
+#' @param thinking Optional thinking level (`"off"`, `"minimal"`, `"low"`,
+#'   `"medium"`, `"high"`, `"xhigh"`, `"max"`).
+#' @param tools Optional character vector of allowed tool names/patterns (`--tools`).
+#' @param exclude_tools Optional character vector of denied tool names/patterns (`--exclude-tools`).
+#' @param no_tools When `TRUE`, disable all tools (`--no-tools`).
+#' @param no_builtin_tools When `TRUE`, disable built-in tools while keeping
+#'   extension/custom tools (`--no-builtin-tools`).
+#' @param skill Optional character vector of skill files/directories (`--skill`).
+#' @param no_skills When `TRUE`, disable skill discovery (`--no-skills`).
+#' @param no_mcp When `TRUE`, disable built-in MCP servers (`--no-mcp`).
+#' @param no_context_files When `TRUE`, skip `AGENTS.md` / `CLAUDE.md` discovery
+#'   (`--no-context-files`).
+#' @param system_prompt Optional replacement system prompt (`--system-prompt`).
+#' @param append_system_prompt Optional character vector appended to the system
+#'   prompt (`--append-system-prompt`).
+#' @param session_dir Optional directory for session storage (`--session-dir`).
+#' @param agent_dir Optional config directory for settings/auth (`--agent-dir`).
+#' @param approve Optional logical: `TRUE` passes `--approve`, `FALSE` passes
+#'   `--no-approve`.
+#' @param extra_args Optional character vector of additional raw CLI arguments.
 #' @param timeout Seconds before the turn is killed (default 300).
 #' @param dir Project root to start the agent in (its working directory). pi
 #'   treats the working directory as the project root, so `dir` is what scopes
@@ -36,23 +96,30 @@
 #' pi_run("List the files in this directory and summarize them.")
 #' }
 pi_run <- function(prompt, model = NULL, provider = NULL, extension = NULL,
-                   no_extensions = FALSE, session = NULL, thinking = NULL, timeout = 300,
+                   no_extensions = FALSE, session = NULL, thinking = NULL,
+                   tools = NULL, exclude_tools = NULL, no_tools = FALSE,
+                   no_builtin_tools = FALSE, skill = NULL, no_skills = FALSE,
+                   no_mcp = FALSE, no_context_files = FALSE,
+                   system_prompt = NULL, append_system_prompt = NULL,
+                   session_dir = NULL, agent_dir = NULL, approve = NULL,
+                   extra_args = character(), timeout = 300,
                    dir = NULL, pi_bin = .pi_bin()) {
   if (!is.null(dir)) {
     old <- setwd(dir)               # pi uses the working directory as its project root
     on.exit(setwd(old), add = TRUE)
   }
-  model <- model %||% getOption("piknit.model", "gpt-5.3-codex-spark")
-  provider <- provider %||% getOption("piknit.provider", "openai-codex")
-  args <- c("--provider", provider, "--model", model)
-  if (isTRUE(no_extensions)) args <- c(args, "--no-extensions")
-  if (!is.null(thinking)) args <- c(args, "--thinking", thinking)
-  for (e in extension) args <- c(args, "-e", e)
-  if (is.null(session)) {
-    args <- c(args, "--no-session")
-  } else {
-    args <- c(args, "--session-id", session)
-  }
+  model <- model %||% getOption("piknit.model")
+  provider <- provider %||% getOption("piknit.provider")
+  args <- .pi_cli_args(
+    model = model, provider = provider, extension = extension,
+    no_extensions = no_extensions, session = session, thinking = thinking,
+    tools = tools, exclude_tools = exclude_tools, no_tools = no_tools,
+    no_builtin_tools = no_builtin_tools, skill = skill, no_skills = no_skills,
+    no_mcp = no_mcp, no_context_files = no_context_files,
+    system_prompt = system_prompt, append_system_prompt = append_system_prompt,
+    session_dir = session_dir, agent_dir = agent_dir, approve = approve,
+    extra_args = extra_args, quote = TRUE
+  )
   # system2 with stdout/stderr = TRUE captures via a shell, which pastes args
   # unquoted; shQuote keeps a prompt with (), quotes, etc. from breaking it.
   args <- c(args, "-p", shQuote(prompt))
