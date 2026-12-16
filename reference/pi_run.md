@@ -16,6 +16,20 @@ pi_run(
   no_extensions = FALSE,
   session = NULL,
   thinking = NULL,
+  tools = NULL,
+  exclude_tools = NULL,
+  no_tools = FALSE,
+  no_builtin_tools = FALSE,
+  skill = NULL,
+  no_skills = FALSE,
+  no_mcp = FALSE,
+  no_context_files = FALSE,
+  system_prompt = NULL,
+  append_system_prompt = NULL,
+  session_dir = NULL,
+  agent_dir = NULL,
+  approve = NULL,
+  extra_args = character(),
   timeout = 300,
   dir = NULL,
   pi_bin = .pi_bin()
@@ -30,14 +44,14 @@ pi_run(
 
 - model:
 
-  Model pattern or ID. Defaults to `getOption("piknit.model")`, then
-  "gpt-5.3-codex-spark" — a small, fast model keeps a live turn to
-  seconds, so a whole document renders as a real integration test.
+  Model pattern or ID (supports `"provider/id"` and
+  `"provider/id:thinking"`). Defaults to `getOption("piknit.model")`;
+  when `NULL`, Pi uses its own configured default model.
 
 - provider:
 
-  Provider id. Defaults to `getOption("piknit.provider")`, then
-  "openai-codex".
+  Optional provider id. Defaults to `getOption("piknit.provider")`. In
+  Pi, `--provider` requires `--model`.
 
 - extension:
 
@@ -58,7 +72,69 @@ pi_run(
 
 - thinking:
 
-  Optional thinking level (e.g. "high"), for models that support it.
+  Optional thinking level (`"off"`, `"minimal"`, `"low"`, `"medium"`,
+  `"high"`, `"xhigh"`, `"max"`).
+
+- tools:
+
+  Optional character vector of allowed tool names/patterns (`--tools`).
+
+- exclude_tools:
+
+  Optional character vector of denied tool names/patterns
+  (`--exclude-tools`).
+
+- no_tools:
+
+  When `TRUE`, disable all tools (`--no-tools`).
+
+- no_builtin_tools:
+
+  When `TRUE`, disable built-in tools while keeping extension/custom
+  tools (`--no-builtin-tools`).
+
+- skill:
+
+  Optional character vector of skill files/directories (`--skill`).
+
+- no_skills:
+
+  When `TRUE`, disable skill discovery (`--no-skills`).
+
+- no_mcp:
+
+  When `TRUE`, disable built-in MCP servers (`--no-mcp`).
+
+- no_context_files:
+
+  When `TRUE`, skip `AGENTS.md` / `CLAUDE.md` discovery
+  (`--no-context-files`).
+
+- system_prompt:
+
+  Optional replacement system prompt (`--system-prompt`).
+
+- append_system_prompt:
+
+  Optional character vector appended to the system prompt
+  (`--append-system-prompt`).
+
+- session_dir:
+
+  Optional directory for session storage (`--session-dir`).
+
+- agent_dir:
+
+  Optional config directory for settings/auth (`--agent-dir`).
+
+- approve:
+
+  Optional logical: `TRUE` passes `--approve`, `FALSE` passes
+  `--no-approve`.
+
+- extra_args:
+
+  Optional character vector of additional raw CLI arguments.
 
 - timeout:
 
