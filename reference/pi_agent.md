@@ -1,10 +1,10 @@
 # Open a Pi agent client
 
 Unified entry point for both backends (`backend = "durable"` or
-`"cli"`). Both expose the same
-`ask(prompt, schema = NULL, on_delta = NULL, ...)` verb: streaming
-(`on_delta`), structured extraction (`schema`), and file attachments
-(`files`) are parameters rather than separate verbs.
+`"cli"`). Both expose `ask(prompt, schema = NULL, on_delta = NULL, ...)`
+and `slash(command, args = NULL, ...)` with streaming (`on_delta`),
+structured output (`schema`), and file attachments (`files`) as
+parameters.
 
 ## Usage
 

@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Embed the Pi Coding Agent in R • piknit</title>
+<title>Durable Pi AI and Coding Agent for R • piknit</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Embed the Pi Coding Agent in R">
-<meta name="description" content="Embed the Pi coding agent in R. Drive a live agent from R with a small scripting API - one turn with pi_run(), a multi-turn session that keeps its memory with pi_session() - or drop it straight into R Markdown and Quarto through custom knitr engines that run a live agent (and fail-loud command-line tools) at render time, weaving the agent's real replies and tool output into the document. Rendering becomes an integration test: a stale claim or a broken command fails the build. Inspired by the leanknit and duckknit literate-engine packages.">
-<meta property="og:description" content="Embed the Pi coding agent in R. Drive a live agent from R with a small scripting API - one turn with pi_run(), a multi-turn session that keeps its memory with pi_session() - or drop it straight into R Markdown and Quarto through custom knitr engines that run a live agent (and fail-loud command-line tools) at render time, weaving the agent's real replies and tool output into the document. Rendering becomes an integration test: a stale claim or a broken command fails the build. Inspired by the leanknit and duckknit literate-engine packages.">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Durable Pi AI and Coding Agent for R">
+<meta name="description" content="Drive the Pi AI and coding agent from R with a DuckDB-backed durable runtime over NNG (ducknng) or direct CLI/RPC transport. Provides one unified agent interface (pi_agent()) for multi-turn chat, live token streaming, JSON Schema structured extraction, non-blocking async submission, concurrent resumable batching (pi_map()), live R functions as agent tools (pi_tool()), Pi slash commands and skills (pi_commands(), pi_slash()), and literate knitr engines ({pi}, {pish}) for R Markdown and Quarto.">
+<meta property="og:description" content="Drive the Pi AI and coding agent from R with a DuckDB-backed durable runtime over NNG (ducknng) or direct CLI/RPC transport. Provides one unified agent interface (pi_agent()) for multi-turn chat, live token streaming, JSON Schema structured extraction, non-blocking async submission, concurrent resumable batching (pi_map()), live R functions as agent tools (pi_tool()), Pi slash commands and skills (pi_commands(), pi_slash()), and literate knitr engines ({pi}, {pish}) for R Markdown and Quarto.">
 <meta property="og:image" content="https://rgenomicsetl.github.io/piknit/logo.png">
 </head>
 <body>
@@ -54,104 +54,58 @@
 </div>
 <!-- badges: start -->
 
-<p><strong>Embed the <a href="https://github.com/earendil-works" class="external-link">Pi</a> coding agent in R — and turn document rendering into an executable integration test.</strong></p>
-<p>Every block below is <strong>evaluated live</strong> when this README renders: live Pi turns, live RPC streaming, multi-turn memory recall, fail-loud shell checks, and a DuckDB-backed durable round-trip.</p>
+<p><strong>Embed the <a href="https://github.com/earendil-works" class="external-link">Pi</a> coding agent in R — durable in DuckDB, scriptable from R, and executable inside knitr documents.</strong></p>
+<p>Every output below is <strong>evaluated live</strong> against <code>openai-codex/gpt-5.6-sol</code> when this README renders.</p>
+<table class="table">
+<colgroup>
+<col width="24%">
+<col width="75%">
+</colgroup>
+<thead><tr>
+<th>Surface</th>
+<th>What it does</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>pi_agent(backend = c("durable", "cli"))</code></td>
+<td>One agent object for sync, live streaming (<code>on_delta</code>), structured output (<code>schema</code>), async (<code>submit</code>/<code>wait</code>), <code>fork()</code>, <code>entries()</code>, and <code>usage()</code>
+</td>
+</tr>
+<tr>
+<td><code><a href="reference/pi_map.html">pi_map()</a></code></td>
+<td>Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames</td>
+</tr>
+<tr>
+<td><code><a href="reference/pi_tool.html">pi_tool()</a></code></td>
+<td>Register live R functions as agent tools — Pi bounces tool calls back into your running R session</td>
+</tr>
+<tr>
+<td>
+<code><a href="reference/pi_slash.html">pi_commands()</a></code>, <code><a href="reference/pi_slash.html">pi_skills()</a></code>, <code><a href="reference/pi_slash.html">pi_slash()</a></code>
+</td>
+<td>List and invoke installed Pi slash commands, skills, and inspect active RPC state (<code><a href="reference/pi_slash.html">pi_state()</a></code>)</td>
+</tr>
+<tr>
+<td>
+<code>{pi}</code> &amp; <code>{pish}</code>
+</td>
+<td>Literate knitr engines for R Markdown and Quarto</td>
+</tr>
+</tbody>
+</table>
 <div class="section level2">
-<h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
+<h2 id="install--setup">Install &amp; setup<a class="anchor" aria-label="anchor" href="#install--setup"></a>
 </h2>
-<p>Install <code>piknit</code> (and <code>Rducknng</code> for the durable backend) from <a href="https://rgenomicsetl.r-universe.dev" class="external-link">RGenomicsETL R-universe</a>:</p>
+<p>Install <code>piknit</code> and <code>Rducknng</code> from <a href="https://rgenomicsetl.r-universe.dev" class="external-link">RGenomicsETL R-universe</a>:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"piknit"</span>, <span class="st">"Rducknng"</span>, <span class="st">"processx"</span>, <span class="st">"DBI"</span>, <span class="st">"jsonlite"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"piknit"</span>, <span class="st">"Rducknng"</span><span class="op">)</span>,</span>
 <span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://rgenomicsetl.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="section level3">
-<h3 id="basic-cli--knitr-engines">Basic (CLI &amp; knitr engines)<a class="anchor" aria-label="anchor" href="#basic-cli--knitr-engines"></a>
-</h3>
-<p>Needs the <code>pi</code> CLI on <code>PATH</code> (<code>npm install -g @earendil-works/pi-coding-agent</code> and <code>pi auth login &lt;provider&gt;</code>). Configure defaults with <code>options(piknit.model = "provider/id")</code> or <code>PIKNIT_PI</code>.</p>
-</div>
-<div class="section level3">
-<h3 id="durable-backend-duckdb--nng--live-r-tools--resumable-batches">Durable backend (DuckDB + NNG + live R tools + resumable batches)<a class="anchor" aria-label="anchor" href="#durable-backend-duckdb--nng--live-r-tools--resumable-batches"></a>
-</h3>
+<p>Requires the <code>pi</code> CLI on <code>PATH</code> (<code>npm install -g @earendil-works/pi-coding-agent</code> and <code>pi auth login &lt;provider&gt;</code>). For the durable DuckDB + NNG backend, install its Node runtime dependencies once and verify with <code><a href="reference/pi_durable_doctor.html">pi_durable_doctor()</a></code>:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/RGenomicsETL/piknit" class="external-link">piknit</a></span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/pi_durable_setup.html">pi_durable_setup</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># installs Node dependencies into a writable user cache dir</span></span>
-<span><span class="fu"><a href="reference/pi_durable_doctor.html">pi_durable_doctor</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># verifies node &gt;= 22.19, pi auth, Rducknng, ducknng, and deps</span></span></code></pre></div>
-<p>Quick offline smoke test (zero API calls):</p>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/pi_durable_setup.html">pi_durable_setup</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>extra_args <span class="op">=</span> <span class="st">"--faux"</span><span class="op">)</span></span>
-<span><span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"hello durable"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
-</div>
-</div>
-<div class="section level2">
-<h2 id="id_1-live-pi-engine">1. Live <code>{pi}</code> engine<a class="anchor" aria-label="anchor" href="#id_1-live-pi-engine"></a>
-</h2>
-<p>The chunk body is the prompt. At render time, <code>piknit</code> runs Pi, prints the exact command invoked, fails the render on any non-zero exit, and weaves the real reply in as a blockquote:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
-<blockquote>
-<p>Literate programming is writing software as a human-readable explanation interwoven with executable code.</p>
-</blockquote>
-</div>
-<div class="section level2">
-<h2 id="id_2-fail-loud-pish-engine">2. Fail-loud <code>{pish}</code> engine<a class="anchor" aria-label="anchor" href="#id_2-fail-loud-pish-engine"></a>
-</h2>
-<p>Any non-zero exit stops the render (never baking a failure into the output). Valid JSON stdout is automatically fenced as <code>json</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
-<div class="sourceCode" id="cb6"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"status"</span><span class="fu">:</span><span class="st">"ready"</span><span class="fu">,</span><span class="dt">"provider"</span><span class="fu">:</span><span class="st">"openai-codex"</span><span class="fu">,</span><span class="dt">"authType"</span><span class="fu">:</span><span class="st">"oauth"</span><span class="fu">}</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="id_3-r-scripting-api">3. R scripting API<a class="anchor" aria-label="anchor" href="#id_3-r-scripting-api"></a>
-</h2>
-<div class="section level3">
-<h3 id="one-shot-turn-pi_run">One-shot turn (<code>pi_run</code>)<a class="anchor" aria-label="anchor" href="#one-shot-turn-pi_run"></a>
-</h3>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/pi_run.html">pi_run</a></span><span class="op">(</span><span class="st">"In one short sentence, what is a coding agent?"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="streaming-over---mode-rpc-pi_stream">Streaming over <code>--mode rpc</code> (<code>pi_stream</code>)<a class="anchor" aria-label="anchor" href="#streaming-over---mode-rpc-pi_stream"></a>
-</h3>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">deltas</span> <span class="op">&lt;-</span> <span class="fl">0L</span></span>
-<span><span class="va">reply</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_stream.html">pi_stream</a></span><span class="op">(</span></span>
-<span>  <span class="st">"Reply in five words: why test docs?"</span>,</span>
-<span>  on_delta <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">chunk</span><span class="op">)</span> <span class="va">deltas</span> <span class="op">&lt;&lt;-</span> <span class="va">deltas</span> <span class="op">+</span> <span class="fl">1L</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">deltas</span></span>
-<span><span class="co">#&gt; [1] 6</span></span>
-<span><span class="va">reply</span></span>
-<span><span class="co">#&gt; Tests keep documented behavior accurate.</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="multi-turn-session-memory-pi_session">Multi-turn session memory (<code>pi_session</code>)<a class="anchor" aria-label="anchor" href="#multi-turn-session-memory-pi_session"></a>
-</h3>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_session.html">pi_session</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797455818-701234'; creating a new session with that id.</span></span>
-<span><span class="co">#&gt; stored.</span></span>
-<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; QUARTZ-9</span></span></code></pre></div>
-</div>
-</div>
-<div class="section level2">
-<h2 id="id_4-durable-backend-earendil-workspi-durable--duckdb">4. Durable backend (<code>@earendil-works/pi-durable</code> + DuckDB)<a class="anchor" aria-label="anchor" href="#id_4-durable-backend-earendil-workspi-durable--duckdb"></a>
-</h2>
-<p>For literate rendering and batch extraction, <strong>durable execution</strong> gives you:</p>
-<ul>
-<li>
-<strong>Idempotent turns</strong>: <code><a href="reference/pi_durable_request_id.html">pi_durable_request_id()</a></code> hashes <code>(document, label, prompt, model)</code> so re-rendering or resuming an interrupted <code><a href="reference/pi_map.html">pi_map()</a></code> replays completed items from DuckDB instead of paying twice.</li>
-<li>
-<strong>Structured output &amp; batching</strong>: <code>pi_type_*</code> JSON Schema builders, <code><a href="reference/pi_ask_structured.html">pi_ask_structured()</a></code>, and resumable <code><a href="reference/pi_map.html">pi_map()</a></code> returning typed R lists and data frames.</li>
-<li>
-<strong>Parked R tools</strong>: <code>pi_tool(..., replay = c("safe", "unsafe"))</code> with <code><a href="reference/pi_tool_registry.html">pi_tool_registry()</a></code>, <code><a href="reference/pi_tool_dispatch.html">pi_tool_dispatch()</a></code>, and <code><a href="reference/pi_tool_reply.html">pi_tool_reply()</a></code>.</li>
-<li>
-<strong>Host lifecycle from R</strong>: <code><a href="reference/pi_durable_doctor.html">pi_durable_doctor()</a></code>, <code><a href="reference/pi_durable_setup.html">pi_durable_setup()</a></code>, <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code>, and <code><a href="reference/pi_durable_stop.html">pi_durable_stop()</a></code>.</li>
-</ul>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/pi_durable_doctor.html">pi_durable_doctor</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;pi_durable_doctor&gt; /usr/local/lib/R/site-library/piknit/node/piknit-durable </span></span>
 <span><span class="co">#&gt; [ OK ] node      24.14.1 at /root/.nvm/versions/node/v24.14.1/bin/node</span></span>
@@ -162,48 +116,96 @@
 <span><span class="co">#&gt; [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension</span></span>
 <span><span class="co">#&gt; [ OK ] npm       /root/.nvm/versions/node/v24.14.1/bin/npm</span></span>
 <span><span class="co">#&gt; [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable</span></span></code></pre></div>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+</div>
+<div class="section level2">
+<h2 id="id_1-one-agent-interface-pi_agent">1. One agent interface (<code>pi_agent</code>)<a class="anchor" aria-label="anchor" href="#id_1-one-agent-interface-pi_agent"></a>
+</h2>
+<p>Start a local durable host with <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code> (listens on a local <code>ipc://</code> socket beside the DuckDB file by default, or any <code>tcp://</code>, <code>tls+tcp://</code>, <code>ws://</code>, or <code>wss://</code> URL via <code>listen =</code>), then open an agent. For CLI turns without a DuckDB host, use <code>pi_agent(backend = "cli")</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span><span class="op">)</span></span>
+<span><span class="va">agent</span> <span class="op">&lt;-</span> <span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="multi-turn-memory--live-streaming">Multi-turn memory &amp; live streaming<a class="anchor" aria-label="anchor" href="#multi-turn-memory--live-streaming"></a>
+</h3>
+<p>Pass <code>on_delta</code> to stream text deltas as they arrive:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; stored</span></span>
+<span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; QUARTZ-9</span></span>
+<span></span>
+<span><span class="va">chunks</span> <span class="op">&lt;-</span> <span class="fl">0L</span></span>
+<span><span class="va">reply</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span></span>
+<span>  <span class="st">"In one short sentence, explain what a durable agent turn is."</span>,</span>
+<span>  on_delta <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">delta</span><span class="op">)</span> <span class="va">chunks</span> <span class="op">&lt;&lt;-</span> <span class="va">chunks</span> <span class="op">+</span> <span class="fl">1L</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">reply</span><span class="op">)</span>, live_chunks <span class="op">=</span> <span class="va">chunks</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $reply</span></span>
+<span><span class="co">#&gt; [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or retries."</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $live_chunks</span></span>
+<span><span class="co">#&gt; [1] 2</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="structured-output-schema-">Structured output (<code>schema =</code>)<a class="anchor" aria-label="anchor" href="#structured-output-schema-"></a>
+</h3>
+<p>Pass a <code>pi_type_*()</code> schema to <code>ask()</code> to get a validated R list directly:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">schema</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span></span>
-<span>  language <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_string</a></span><span class="op">(</span><span class="st">"Programming language"</span><span class="op">)</span>,</span>
+<span>  language <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_string</a></span><span class="op">(</span><span class="st">"Primary language"</span><span class="op">)</span>,</span>
 <span>  paradigm <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_enum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"literate"</span>, <span class="st">"imperative"</span>, <span class="st">"functional"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="reference/pi_durable_request_id.html">pi_durable_request_id</a></span><span class="op">(</span><span class="st">"README.Rmd"</span>, <span class="st">"summary"</span>, <span class="st">"Classify piknit"</span>, model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "piknit-7533dd814041cfda765e22df1067c639"</span></span>
-<span><span class="fu"><a href="reference/pi_parse_structured.html">pi_parse_structured</a></span><span class="op">(</span><span class="st">'{"language":"R","paradigm":"literate"}'</span>, <span class="va">schema</span><span class="op">)</span></span>
+<span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Classify R Markdown / knitr."</span>, schema <span class="op">=</span> <span class="va">schema</span><span class="op">)</span></span>
 <span><span class="co">#&gt; $language</span></span>
 <span><span class="co">#&gt; [1] "R"</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $paradigm</span></span>
 <span><span class="co">#&gt; [1] "literate"</span></span></code></pre></div>
-<div class="section level3">
-<h3 id="non-blocking-submitwait-and-concurrent-pi_map">Non-blocking <code>submit()</code>/<code>wait()</code> and concurrent <code>pi_map()</code>
-<a class="anchor" aria-label="anchor" href="#non-blocking-submitwait-and-concurrent-pi_map"></a>
-</h3>
-<p><code>agent$submit()</code> returns a <code>pi_submission</code> handle immediately without blocking R; <code>agent$wait()</code> settles it (and automatically pumps any registered R tools). <code><a href="reference/pi_map.html">pi_map()</a></code> submits all prompts upfront (<code>concurrent = TRUE</code>) with deterministic per-item <code>requestId</code>s so interrupted batches resume from DuckDB without re-paying completed rows.</p>
-<p><code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code> defaults to a local <code>ipc://</code> socket beside the DuckDB file and forwards any <code>ducknng</code> NNG URL passed to <code>listen =</code> / <code>url =</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>extra_args <span class="op">=</span> <span class="st">"--faux"</span><span class="op">)</span></span>
-<span><span class="va">agent</span> <span class="op">&lt;-</span> <span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
+</div>
+</div>
+<div class="section level2">
+<h2 id="id_2-non-blocking-async-submit--wait--resumable-batches-pi_map">2. Non-blocking async (<code>submit</code> / <code>wait</code>) &amp; resumable batches (<code>pi_map</code>)<a class="anchor" aria-label="anchor" href="#id_2-non-blocking-async-submit--wait--resumable-batches-pi_map"></a>
+</h2>
+<p><code>submit()</code> returns a <code>pi_submission</code> handle immediately. <code>wait()</code> collects the reply and streams live deltas when <code>on_delta</code> is supplied. Each turn can carry a deterministic <code>request_id</code> (<code><a href="reference/pi_durable_request_id.html">pi_durable_request_id()</a></code>), so repeated runs replay completed turns from DuckDB.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">h1</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="fu">submit</span><span class="op">(</span><span class="st">"Reply with only the number 1."</span>, label <span class="op">=</span> <span class="st">"async-1"</span><span class="op">)</span></span>
+<span><span class="va">h2</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="fu">submit</span><span class="op">(</span><span class="st">"Reply with only the number 2."</span>, label <span class="op">=</span> <span class="st">"async-2"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Non-blocking submit -&gt; collect in any order</span></span>
-<span><span class="va">h1</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="fu">submit</span><span class="op">(</span><span class="st">"first task"</span>, label <span class="op">=</span> <span class="st">"t1"</span><span class="op">)</span></span>
-<span><span class="va">h2</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="fu">submit</span><span class="op">(</span><span class="st">"second task"</span>, label <span class="op">=</span> <span class="st">"t2"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">agent</span><span class="op">$</span><span class="fu">wait</span><span class="op">(</span><span class="va">h2</span><span class="op">)</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">agent</span><span class="op">$</span><span class="fu">wait</span><span class="op">(</span><span class="va">h1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "faux: second task" "faux: first task"</span></span>
+<span><span class="va">async_chunks</span> <span class="op">&lt;-</span> <span class="fl">0L</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  second <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">agent</span><span class="op">$</span><span class="fu">wait</span><span class="op">(</span><span class="va">h2</span>, on_delta <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="va">async_chunks</span> <span class="op">&lt;&lt;-</span> <span class="va">async_chunks</span> <span class="op">+</span> <span class="fl">1L</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  first  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">agent</span><span class="op">$</span><span class="fu">wait</span><span class="op">(</span><span class="va">h1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; second  first </span></span>
+<span><span class="co">#&gt;    "2"    "1"</span></span>
+<span><span class="va">async_chunks</span></span>
+<span><span class="co">#&gt; [1] 1</span></span></code></pre></div>
+<p><code><a href="reference/pi_map.html">pi_map()</a></code> fans out a vector of prompts concurrently (<code>concurrent = TRUE</code>) with per-item durable <code>request_id</code>s and returns a typed data frame when <code>schema</code> is given:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">item_schema</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span></span>
+<span>  pkg <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_string</a></span><span class="op">(</span><span class="st">"Package name"</span><span class="op">)</span>,</span>
+<span>  role <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_enum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"data"</span>, <span class="st">"viz"</span>, <span class="st">"stats"</span>, <span class="st">"other"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Concurrent durable fan-out</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="reference/pi_map.html">pi_map</a></span><span class="op">(</span><span class="va">agent</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alpha"</span>, <span class="st">"beta"</span>, <span class="st">"gamma"</span><span class="op">)</span><span class="op">)</span>, <span class="va">as.character</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "faux: alpha" "faux: beta"  "faux: gamma"</span></span>
-<span></span>
-<span><span class="va">agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/pi_map.html">pi_map</a></span><span class="op">(</span></span>
+<span>  <span class="va">agent</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Classify the R package dplyr."</span>, <span class="st">"Classify the R package ggplot2."</span><span class="op">)</span>,</span>
+<span>  schema <span class="op">=</span> <span class="va">item_schema</span>,</span>
+<span>  label <span class="op">=</span> <span class="st">"pkg-classify"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;       pkg role</span></span>
+<span><span class="co">#&gt; 1   dplyr data</span></span>
+<span><span class="co">#&gt; 2 ggplot2  viz</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="r-functions-as-live-agent-tools-pi_tool">R functions as live agent tools (<code>pi_tool</code>)<a class="anchor" aria-label="anchor" href="#r-functions-as-live-agent-tools-pi_tool"></a>
-</h3>
-<p>Pass <code><a href="reference/pi_tool.html">pi_tool()</a></code> objects directly to <code>pi_durable_start(tools = ...)</code>. Like <code>pi-claude-code</code> in reverse, Pi exposes them as proxy tools and bounces every model tool call straight back to your live R session:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="id_3-live-r-functions-as-agent-tools-pi_tool">3. Live R functions as agent tools (<code>pi_tool</code>)<a class="anchor" aria-label="anchor" href="#id_3-live-r-functions-as-agent-tools-pi_tool"></a>
+</h2>
+<p>Pass <code><a href="reference/pi_tool.html">pi_tool()</a></code> objects to <code>pi_durable_start(tools = ...)</code>. Pi exposes them to the model as native tools and bounces every tool call straight back into your live R session during <code>ask()</code> / <code>wait()</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r_secret_formula</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool.html">pi_tool</a></span><span class="op">(</span></span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fl">42</span> <span class="op">+</span> <span class="fl">7</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"r_secret_formula"</span>,</span>
@@ -211,30 +213,45 @@
 <span>  params <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_number</a></span><span class="op">(</span><span class="st">"Input number"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>, tools <span class="op">=</span> <span class="va">r_secret_formula</span><span class="op">)</span></span>
-<span><span class="va">agent</span> <span class="op">&lt;-</span> <span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
-<span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Call r_secret_formula with x = 3 and reply with only the returned number."</span><span class="op">)</span></span>
+<span><span class="va">tool_host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span></span>
+<span>  model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>,</span>
+<span>  tools <span class="op">=</span> <span class="va">r_secret_formula</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">tool_agent</span> <span class="op">&lt;-</span> <span class="va">tool_host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
+<span><span class="va">tool_agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Call r_secret_formula with x = 3 and reply with only the returned number."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; 133</span></span>
-<span><span class="va">agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">tool_agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">tool_host</span><span class="op">)</span></span></code></pre></div>
 </div>
+<div class="section level2">
+<h2 id="id_4-literate-knitr-engines-pi--pish">4. Literate knitr engines (<code>{pi}</code> &amp; <code>{pish}</code>)<a class="anchor" aria-label="anchor" href="#id_4-literate-knitr-engines-pi--pish"></a>
+</h2>
+<p><code>{pi}</code> uses the chunk body as the prompt, prints the command invoked, fails the render on any non-zero exit, and weaves the reply in as a blockquote:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
+<blockquote>
+<p>Literate programming combines code and explanatory prose into a document designed primarily for people to understand.</p>
+</blockquote>
+<p><code>{pish}</code> runs fail-loud shell checks during document rendering and automatically fences valid JSON stdout:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"status"</span><span class="fu">:</span><span class="st">"ready"</span><span class="fu">,</span><span class="dt">"provider"</span><span class="fu">:</span><span class="st">"openai-codex"</span><span class="fu">,</span><span class="dt">"authType"</span><span class="fu">:</span><span class="st">"oauth"</span><span class="fu">}</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="vignettes">Vignettes<a class="anchor" aria-label="anchor" href="#vignettes"></a>
 </h2>
 <ul>
 <li>
-<code><a href="articles/literate-engines.html">vignette("literate-engines", package = "piknit")</a></code> — <code>{pi}</code>, <code>{pish}</code>, <code><a href="reference/pi_run.html">pi_run()</a></code>, <code>files =</code>, <code><a href="reference/pi_stream.html">pi_stream()</a></code>, <code><a href="reference/pi_session.html">pi_session()</a></code>, and CLI maintenance helpers.</li>
+<code><a href="articles/literate-engines.html">vignette("literate-engines", package = "piknit")</a></code> — <code>{pi}</code>, <code>{pish}</code>, <code>pi_agent(backend = "cli")</code>, <code>files =</code>, and CLI maintenance helpers (<code><a href="reference/pi_cli.html">pi_models()</a></code>, <code><a href="reference/pi_cli.html">pi_install()</a></code>, <code><a href="reference/pi_cli.html">pi_update()</a></code>).</li>
 <li>
-<code><a href="articles/durable-execution.html">vignette("durable-execution", package = "piknit")</a></code> — <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code>, DuckDB persistence, idempotent <code>requestId</code>s, <code>fork()</code>, and crash/reopen recovery.</li>
+<code><a href="articles/durable-execution.html">vignette("durable-execution", package = "piknit")</a></code> — <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code>, DuckDB persistence, idempotent <code>requestId</code>s, <code>fork()</code>, <code>entries()</code>, <code>usage()</code>, and crash/reopen recovery.</li>
 <li>
-<code><a href="articles/structured-and-batch.html">vignette("structured-and-batch", package = "piknit")</a></code> — <code>pi_type_*()</code> schemas, <code><a href="reference/pi_ask_structured.html">pi_ask_structured()</a></code>, and resumable <code><a href="reference/pi_map.html">pi_map()</a></code> batches.</li>
+<code><a href="articles/structured-and-batch.html">vignette("structured-and-batch", package = "piknit")</a></code> — <code>pi_type_*()</code> schemas, structured <code>ask()</code>, and resumable <code><a href="reference/pi_map.html">pi_map()</a></code> batches.</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="license">License<a class="anchor" aria-label="anchor" href="#license"></a>
 </h2>
-<p>GPL (&gt;= 2) © sounkou-bioinfo</p>
+<p>GPL (&gt;= 2) © Sounkou Toure</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

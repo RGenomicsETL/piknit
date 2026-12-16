@@ -1,141 +1,43 @@
 # piknit
 
 **Embed the [Pi](https://github.com/earendil-works) coding agent in R —
-and turn document rendering into an executable integration test.**
+durable in DuckDB, scriptable from R, and executable inside knitr
+documents.**
 
-Every block below is **evaluated live** when this README renders: live
-Pi turns, live RPC streaming, multi-turn memory recall, fail-loud shell
-checks, and a DuckDB-backed durable round-trip.
+Every output below is **evaluated live** against
+`openai-codex/gpt-5.6-sol` when this README renders.
 
-## Install
+| Surface | What it does |
+|----|----|
+| `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
+| [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md) | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
+| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md) | Register live R functions as agent tools — Pi bounces tool calls back into your running R session |
+| [`pi_commands()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_skills()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_slash()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md) | List and invoke installed Pi slash commands, skills, and inspect active RPC state ([`pi_state()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)) |
+| `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
-Install `piknit` (and `Rducknng` for the durable backend) from
-[RGenomicsETL R-universe](https://rgenomicsetl.r-universe.dev):
+## Install & setup
+
+Install `piknit` and `Rducknng` from [RGenomicsETL
+R-universe](https://rgenomicsetl.r-universe.dev):
 
 ``` r
 
 install.packages(
-  c("piknit", "Rducknng", "processx", "DBI", "jsonlite"),
+  c("piknit", "Rducknng"),
   repos = c("https://rgenomicsetl.r-universe.dev", "https://cloud.r-project.org")
 )
 ```
 
-### Basic (CLI & knitr engines)
-
-Needs the `pi` CLI on `PATH`
+Requires the `pi` CLI on `PATH`
 (`npm install -g @earendil-works/pi-coding-agent` and
-`pi auth login <provider>`). Configure defaults with
-`options(piknit.model = "provider/id")` or `PIKNIT_PI`.
-
-### Durable backend (DuckDB + NNG + live R tools + resumable batches)
-
-``` r
-
-library(piknit)
-pi_durable_setup()   # installs Node dependencies into a writable user cache dir
-pi_durable_doctor()  # verifies node >= 22.19, pi auth, Rducknng, ducknng, and deps
-```
-
-Quick offline smoke test (zero API calls):
+`pi auth login <provider>`). For the durable DuckDB + NNG backend,
+install its Node runtime dependencies once and verify with
+[`pi_durable_doctor()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.md):
 
 ``` r
 
-host <- pi_durable_start(extra_args = "--faux")
-host$agent()$ask("hello durable")
-pi_durable_stop(host)
+pi_durable_setup()
 ```
-
-## 1. Live `{pi}` engine
-
-The chunk body is the prompt. At render time, `piknit` runs Pi, prints
-the exact command invoked, fails the render on any non-zero exit, and
-weaves the real reply in as a blockquote:
-
-``` sh
-'pi' --model 'openai-codex/gpt-5.6-sol' --no-session -p \
-  'In one sentence, what is literate programming?'
-```
-
-> Literate programming is writing software as a human-readable
-> explanation interwoven with executable code.
-
-## 2. Fail-loud `{pish}` engine
-
-Any non-zero exit stops the render (never baking a failure into the
-output). Valid JSON stdout is automatically fenced as `json`:
-
-``` sh
-pi auth check --provider openai-codex --json --no-refresh
-```
-
-``` json
-{"status":"ready","provider":"openai-codex","authType":"oauth"}
-```
-
-## 3. R scripting API
-
-### One-shot turn (`pi_run`)
-
-``` r
-
-pi_run("In one short sentence, what is a coding agent?")
-#> A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.
-```
-
-### Streaming over `--mode rpc` (`pi_stream`)
-
-``` r
-
-deltas <- 0L
-reply <- pi_stream(
-  "Reply in five words: why test docs?",
-  on_delta = function(chunk) deltas <<- deltas + 1L
-)
-deltas
-#> [1] 6
-reply
-#> Tests keep documented behavior accurate.
-```
-
-### Multi-turn session memory (`pi_session`)
-
-``` r
-
-s <- pi_session()
-s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> Warning: No project session found with id 'piknit-1797455818-701234'; creating a new session with that id.
-#> stored.
-s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
-#> QUARTZ-9
-```
-
-## 4. Durable backend (`@earendil-works/pi-durable` + DuckDB)
-
-For literate rendering and batch extraction, **durable execution** gives
-you:
-
-- **Idempotent turns**:
-  [`pi_durable_request_id()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_request_id.md)
-  hashes `(document, label, prompt, model)` so re-rendering or resuming
-  an interrupted
-  [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
-  replays completed items from DuckDB instead of paying twice.
-- **Structured output & batching**: `pi_type_*` JSON Schema builders,
-  [`pi_ask_structured()`](https://rgenomicsetl.github.io/piknit/reference/pi_ask_structured.md),
-  and resumable
-  [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
-  returning typed R lists and data frames.
-- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))` with
-  [`pi_tool_registry()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_registry.md),
-  [`pi_tool_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_dispatch.md),
-  and
-  [`pi_tool_reply()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_reply.md).
-- **Host lifecycle from R**:
-  [`pi_durable_doctor()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.md),
-  [`pi_durable_setup()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_setup.md),
-  [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md),
-  and
-  [`pi_durable_stop()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_stop.md).
 
 ``` r
 
@@ -151,16 +53,58 @@ pi_durable_doctor()
 #> [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable
 ```
 
+## 1. One agent interface (`pi_agent`)
+
+Start a local durable host with
+[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md)
+(listens on a local `ipc://` socket beside the DuckDB file by default,
+or any `tcp://`, `tls+tcp://`, `ws://`, or `wss://` URL via `listen =`),
+then open an agent. For CLI turns without a DuckDB host, use
+`pi_agent(backend = "cli")`.
+
+``` r
+
+host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol")
+agent <- host$agent(document = "README.Rmd")
+```
+
+### Multi-turn memory & live streaming
+
+Pass `on_delta` to stream text deltas as they arrive:
+
+``` r
+
+agent$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
+#> stored
+agent$ask("What codeword did I ask you to remember? Reply with the codeword only.")
+#> QUARTZ-9
+
+chunks <- 0L
+reply <- agent$ask(
+  "In one short sentence, explain what a durable agent turn is.",
+  on_delta = function(delta) chunks <<- chunks + 1L
+)
+list(reply = as.character(reply), live_chunks = chunks)
+#> $reply
+#> [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or retries."
+#> 
+#> $live_chunks
+#> [1] 2
+```
+
+### Structured output (`schema =`)
+
+Pass a `pi_type_*()` schema to `ask()` to get a validated R list
+directly:
+
 ``` r
 
 schema <- pi_type_object(
-  language = pi_type_string("Programming language"),
+  language = pi_type_string("Primary language"),
   paradigm = pi_type_enum(c("literate", "imperative", "functional"))
 )
 
-pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
-#> [1] "piknit-7533dd814041cfda765e22df1067c639"
-pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
+agent$ask("Classify R Markdown / knitr.", schema = schema)
 #> $language
 #> [1] "R"
 #> 
@@ -168,46 +112,66 @@ pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 #> [1] "literate"
 ```
 
-### Non-blocking `submit()`/`wait()` and concurrent `pi_map()`
+## 2. Non-blocking async (`submit` / `wait`) & resumable batches (`pi_map`)
 
-`agent$submit()` returns a `pi_submission` handle immediately without
-blocking R; `agent$wait()` settles it (and automatically pumps any
-registered R tools).
-[`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
-submits all prompts upfront (`concurrent = TRUE`) with deterministic
-per-item `requestId`s so interrupted batches resume from DuckDB without
-re-paying completed rows.
-
-[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md)
-defaults to a local `ipc://` socket beside the DuckDB file and forwards
-any `ducknng` NNG URL passed to `listen =` / `url =`.
+`submit()` returns a `pi_submission` handle immediately. `wait()`
+collects the reply and streams live deltas when `on_delta` is supplied.
+Each turn can carry a deterministic `request_id`
+([`pi_durable_request_id()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_request_id.md)),
+so repeated runs replay completed turns from DuckDB.
 
 ``` r
 
-host <- pi_durable_start(extra_args = "--faux")
-agent <- host$agent(document = "README.Rmd")
+h1 <- agent$submit("Reply with only the number 1.", label = "async-1")
+h2 <- agent$submit("Reply with only the number 2.", label = "async-2")
 
-# Non-blocking submit -> collect in any order
-h1 <- agent$submit("first task", label = "t1")
-h2 <- agent$submit("second task", label = "t2")
-c(as.character(agent$wait(h2)), as.character(agent$wait(h1)))
-#> [1] "faux: second task" "faux: first task"
+async_chunks <- 0L
+c(
+  second = as.character(agent$wait(h2, on_delta = function(d) async_chunks <<- async_chunks + 1L)),
+  first  = as.character(agent$wait(h1))
+)
+#> second  first 
+#>    "2"    "1"
+async_chunks
+#> [1] 1
+```
 
-# Concurrent durable fan-out
-unlist(lapply(pi_map(agent, c("alpha", "beta", "gamma")), as.character))
-#> [1] "faux: alpha" "faux: beta"  "faux: gamma"
+[`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
+fans out a vector of prompts concurrently (`concurrent = TRUE`) with
+per-item durable `request_id`s and returns a typed data frame when
+`schema` is given:
+
+``` r
+
+item_schema <- pi_type_object(
+  pkg = pi_type_string("Package name"),
+  role = pi_type_enum(c("data", "viz", "stats", "other"))
+)
+
+pi_map(
+  agent,
+  c("Classify the R package dplyr.", "Classify the R package ggplot2."),
+  schema = item_schema,
+  label = "pkg-classify"
+)
+#>       pkg role
+#> 1   dplyr data
+#> 2 ggplot2  viz
+```
+
+``` r
 
 agent$close()
 pi_durable_stop(host)
 ```
 
-### R functions as live agent tools (`pi_tool`)
+## 3. Live R functions as agent tools (`pi_tool`)
 
 Pass
 [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
-objects directly to `pi_durable_start(tools = ...)`. Like
-`pi-claude-code` in reverse, Pi exposes them as proxy tools and bounces
-every model tool call straight back to your live R session:
+objects to `pi_durable_start(tools = ...)`. Pi exposes them to the model
+as native tools and bounces every tool call straight back into your live
+R session during `ask()` / `wait()`:
 
 ``` r
 
@@ -218,35 +182,60 @@ r_secret_formula <- pi_tool(
   params = pi_type_object(x = pi_type_number("Input number"))
 )
 
-host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", tools = r_secret_formula)
-agent <- host$agent(document = "README.Rmd")
-agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")
+tool_host <- pi_durable_start(
+  model = "openai-codex/gpt-5.6-sol",
+  tools = r_secret_formula
+)
+tool_agent <- tool_host$agent(document = "README.Rmd")
+tool_agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")
 #> 133
-agent$close()
-pi_durable_stop(host)
+tool_agent$close()
+pi_durable_stop(tool_host)
+```
+
+## 4. Literate knitr engines (`{pi}` & `{pish}`)
+
+`{pi}` uses the chunk body as the prompt, prints the command invoked,
+fails the render on any non-zero exit, and weaves the reply in as a
+blockquote:
+
+``` sh
+'pi' --model 'openai-codex/gpt-5.6-sol' --no-session -p \
+  'In one sentence, what is literate programming?'
+```
+
+> Literate programming combines code and explanatory prose into a
+> document designed primarily for people to understand.
+
+`{pish}` runs fail-loud shell checks during document rendering and
+automatically fences valid JSON stdout:
+
+``` sh
+pi auth check --provider openai-codex --json --no-refresh
+```
+
+``` json
+{"status":"ready","provider":"openai-codex","authType":"oauth"}
 ```
 
 ## Vignettes
 
 - [`vignette("literate-engines", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/literate-engines.md)
-  — `{pi}`, `{pish}`,
-  [`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md),
-  `files =`,
-  [`pi_stream()`](https://rgenomicsetl.github.io/piknit/reference/pi_stream.md),
-  [`pi_session()`](https://rgenomicsetl.github.io/piknit/reference/pi_session.md),
-  and CLI maintenance helpers.
+  — `{pi}`, `{pish}`, `pi_agent(backend = "cli")`, `files =`, and CLI
+  maintenance helpers
+  ([`pi_models()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+  [`pi_install()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+  [`pi_update()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)).
 - [`vignette("durable-execution", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/durable-execution.md)
   —
   [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md),
-  DuckDB persistence, idempotent `requestId`s, `fork()`, and
-  crash/reopen recovery.
+  DuckDB persistence, idempotent `requestId`s, `fork()`, `entries()`,
+  `usage()`, and crash/reopen recovery.
 - [`vignette("structured-and-batch", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/structured-and-batch.md)
-  — `pi_type_*()` schemas,
-  [`pi_ask_structured()`](https://rgenomicsetl.github.io/piknit/reference/pi_ask_structured.md),
-  and resumable
+  — `pi_type_*()` schemas, structured `ask()`, and resumable
   [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
   batches.
 
 ## License
 
-GPL (\>= 2) © sounkou-bioinfo
+GPL (\>= 2) © Sounkou Toure

@@ -42,11 +42,16 @@ Direct CLI turns, sessions, and fail-loud knitr engines.
 - [`register_engines()`](https://rgenomicsetl.github.io/piknit/reference/register_engines.md)
   : Register piknit's knitr engines
 
-## Pi CLI maintenance
+## Pi CLI & slash commands
 
-Thin wrappers for installing extensions/skills, updating Pi, listing
-models, and checking auth.
+Slash command discovery and invocation, active state, and CLI
+maintenance wrappers.
 
+- [`pi_commands()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)
+  [`pi_skills()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)
+  [`pi_state()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)
+  [`pi_slash()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)
+  : List and invoke Pi slash commands, skills, and RPC state
 - [`pi_cli()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)
   [`pi_install()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)
   [`pi_remove()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)

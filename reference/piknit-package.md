@@ -35,9 +35,9 @@ and the `pi` engine.
 
 Useful links:
 
-- <https://rgenomicsetl.github.io/piknit/>
-
 - <https://github.com/RGenomicsETL/piknit>
+
+- <https://rgenomicsetl.github.io/piknit/>
 
 - Report bugs at <https://github.com/RGenomicsETL/piknit/issues>
 

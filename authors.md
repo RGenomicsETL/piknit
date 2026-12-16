@@ -9,11 +9,11 @@
 Source:
 [`DESCRIPTION`](https://github.com/RGenomicsETL/piknit/blob/main/DESCRIPTION)
 
-Toure S (2026). *piknit: Embed the Pi Coding Agent in R*. R package
-version 0.1.2, <https://github.com/RGenomicsETL/piknit>.
+Toure S (2026). *piknit: Durable Pi AI and Coding Agent for R*. R
+package version 0.1.2, <https://github.com/RGenomicsETL/piknit>.
 
     @Manual{,
-      title = {piknit: Embed the Pi Coding Agent in R},
+      title = {piknit: Durable Pi AI and Coding Agent for R},
       author = {Sounkou Mahamane Toure},
       year = {2026},
       note = {R package version 0.1.2},
