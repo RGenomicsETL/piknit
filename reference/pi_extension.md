@@ -21,7 +21,10 @@ pi_extension(
   tools = list(),
   commands = list(),
   sections = list(),
-  description = ""
+  description = "",
+  envir = new.env(parent = emptyenv()),
+  worker = NULL,
+  timeout = 60
 )
 ```
 
@@ -54,6 +57,27 @@ pi_extension(
 - description:
 
   Optional extension description.
+
+- envir:
+
+  Scoped state environment owned by this extension (default: a fresh
+  empty environment). Tools and commands can store shared state in
+  `ext$envir` without touching `.GlobalEnv`.
+
+- worker:
+
+  Optional execution strategy for tool calls (separating *what* runs
+  from *how* it runs): `NULL` (default, inherits
+  `getOption("piknit.worker", "local")`), `"local"` (in-process),
+  `"subprocess"` (isolated `Rscript` via `processx` with hard wall
+  timeout), or any runner `function(fn, params, timeout)` (e.g.
+  delegating to
+  [`mirai::daemons()`](https://mirai.r-lib.org/reference/daemons.html)
+  or `future::future()`).
+
+- timeout:
+
+  Per-call wall-clock timeout in seconds (default `60`).
 
 ## Value
 

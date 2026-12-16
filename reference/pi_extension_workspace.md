@@ -16,7 +16,9 @@ pi_extension_workspace(
   envir = new.env(parent = globalenv()),
   name = "r-session",
   plot_dir = tempdir(),
-  max_chars = 8000L
+  max_chars = 8000L,
+  worker = NULL,
+  timeout = 60
 )
 ```
 
@@ -42,6 +44,18 @@ pi_extension_workspace(
 
   Maximum output characters returned by `r_eval` before truncation
   (default `8000L`).
+
+- worker:
+
+  Optional execution strategy forwarded to
+  [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
+  (`NULL` inherits `getOption("piknit.worker", "local")`, `"local"`,
+  `"subprocess"`, or a custom runner `function(fn, params, timeout)`).
+
+- timeout:
+
+  Per-call timeout in seconds forwarded to
+  [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md).
 
 ## Value
 

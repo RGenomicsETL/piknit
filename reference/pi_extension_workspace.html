@@ -52,7 +52,9 @@ directly to vision-capable models), plus a <code>/r-ls</code> slash command.</p>
 <span>  envir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">globalenv</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"r-session"</span>,</span>
 <span>  plot_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  max_chars <span class="op">=</span> <span class="fl">8000L</span></span>
+<span>  max_chars <span class="op">=</span> <span class="fl">8000L</span>,</span>
+<span>  worker <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  timeout <span class="op">=</span> <span class="fl">60</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -78,6 +80,16 @@ before starting the host to offload large objects from the prompt window.</p></d
 <dt id="arg-max-chars">max_chars<a class="anchor" aria-label="anchor" href="#arg-max-chars"></a></dt>
 <dd><p>Maximum output characters returned by <code>r_eval</code> before
 truncation (default <code>8000L</code>).</p></dd>
+
+
+<dt id="arg-worker">worker<a class="anchor" aria-label="anchor" href="#arg-worker"></a></dt>
+<dd><p>Optional execution strategy forwarded to <code><a href="pi_extension.html">pi_extension()</a></code>
+(<code>NULL</code> inherits <code>getOption("piknit.worker", "local")</code>, <code>"local"</code>,
+<code>"subprocess"</code>, or a custom runner <code>function(fn, params, timeout)</code>).</p></dd>
+
+
+<dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
+<dd><p>Per-call timeout in seconds forwarded to <code><a href="pi_extension.html">pi_extension()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

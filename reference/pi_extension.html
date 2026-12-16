@@ -62,7 +62,10 @@ be:</p><ol><li><p>Attached to a durable host via <code>pi_durable_start(extensio
 <span>  tools <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  commands <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  sections <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  description <span class="op">=</span> <span class="st">""</span></span>
+<span>  description <span class="op">=</span> <span class="st">""</span>,</span>
+<span>  envir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">emptyenv</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  worker <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  timeout <span class="op">=</span> <span class="fl">60</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -89,6 +92,25 @@ section strings.</p></dd>
 
 <dt id="arg-description">description<a class="anchor" aria-label="anchor" href="#arg-description"></a></dt>
 <dd><p>Optional extension description.</p></dd>
+
+
+<dt id="arg-envir">envir<a class="anchor" aria-label="anchor" href="#arg-envir"></a></dt>
+<dd><p>Scoped state environment owned by this extension (default: a
+fresh empty environment). Tools and commands can store shared state in
+<code>ext$envir</code> without touching <code>.GlobalEnv</code>.</p></dd>
+
+
+<dt id="arg-worker">worker<a class="anchor" aria-label="anchor" href="#arg-worker"></a></dt>
+<dd><p>Optional execution strategy for tool calls (separating <em>what</em>
+runs from <em>how</em> it runs): <code>NULL</code> (default, inherits
+<code>getOption("piknit.worker", "local")</code>), <code>"local"</code> (in-process),
+<code>"subprocess"</code> (isolated <code>Rscript</code> via <code>processx</code> with hard wall timeout),
+or any runner <code>function(fn, params, timeout)</code> (e.g. delegating to
+<code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code> or <code>future::future()</code>).</p></dd>
+
+
+<dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
+<dd><p>Per-call wall-clock timeout in seconds (default <code>60</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
