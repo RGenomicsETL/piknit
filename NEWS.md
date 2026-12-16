@@ -7,10 +7,9 @@
 * Added `DurableHost` (`submit`, `wait`, `events`, `signal`, `abort`, `fork`,
   `entries`, `usage`, and whitelisted `dispatch`) tested offline with `pi-ai`'s
   `faux` provider.
-* Added a pluggable `CredentialStore` (`src/auth/codex-auth.ts`) defaulting to
-  Pi's `pi auth` CLI (no lock contention on `~/.pi/agent/auth.json` and no
-  ambient environment credential reads inside providers), with an explicit
-  `0600` file-backed single-flight refresh store for fallback/testing.
+* Added a thin `pi auth` CLI adapter (`createPiAuth`) so the durable host
+  delegates credential storage and OAuth refresh to Pi instead of duplicating
+  `auth.json` handling.
 * Added the R durable client API: `pi_agent(backend = "durable")`, `pi_tool()`,
   `pi_durable_request_id()`, and `pi_durable_transport()` (`Rducknng`-backed
   with injectable transport for offline `tinytest` coverage).
