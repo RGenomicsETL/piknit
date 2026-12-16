@@ -460,10 +460,10 @@ pi_image <- function(path, caption = NULL, mime_type = NULL) {
 #' @return A [pi_extension()] object (with `envir` and `plot_dir` attached as
 #'   attributes).
 #' @export
-pi_r_extension <- function(envir = new.env(parent = globalenv()),
-                           name = "r-session",
-                           plot_dir = tempdir(),
-                           max_chars = 8000L) {
+pi_extension_workspace <- function(envir = new.env(parent = globalenv()),
+                                   name = "r-session",
+                                   plot_dir = tempdir(),
+                                   max_chars = 8000L) {
   if (!is.environment(envir)) stop("`envir` must be an environment.", call. = FALSE)
   .pi_durable_string(name, "name")
   .pi_durable_string(plot_dir, "plot_dir")

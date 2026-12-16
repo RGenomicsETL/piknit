@@ -23,7 +23,7 @@ Every output below is **evaluated live** against
 |---------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 | `pi_agent(backend = c("durable", "cli"))`         | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
 | `pi_map()`                                        | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames                                                                |
-| `pi_tool()`, `pi_extension()`, `pi_r_extension()` | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision    |
+| `pi_tool()`, `pi_extension()`, `pi_extension_workspace()` | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision    |
 | `pi_commands()`, `pi_skills()`, `pi_slash()`      | List and invoke installed Pi slash commands, skills, and inspect active RPC state (`pi_state()`)                                                    |
 | `{pi}` & `{pish}`                                 | Literate knitr engines for R Markdown and Quarto                                                                                                    |
 
@@ -166,9 +166,9 @@ agent$close()
 pi_durable_stop(host)
 ```
 
-## 3. Persistent R workspace, statistics & closed-loop vision (`pi_r_extension`)
+## 3. Persistent R workspace, statistics & closed-loop vision (`pi_extension_workspace`)
 
-`pi_r_extension()` gives Pi a persistent R environment (`r_ls`,
+`pi_extension_workspace()` gives Pi a persistent R environment (`r_ls`,
 `r_eval`) for context offloading and a headless graphics device
 (`r_plot`) that returns base64 PNG blocks (`pi_image()`) straight to
 vision-capable models:
@@ -182,7 +182,7 @@ y <- 2.5 * x + 10 + rnorm(n, sd = 2)
 y[25] <- 140
 ws$assay <- data.frame(dose = x, response = y, sample_id = sprintf("S%02d", seq_len(n)))
 
-rext <- pi_r_extension(envir = ws, plot_dir = "man/figures")
+rext <- pi_extension_workspace(envir = ws, plot_dir = "man/figures")
 vis_host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", extensions = rext)
 vis_agent <- vis_host$agent(document = "README.Rmd")
 
@@ -261,7 +261,7 @@ pi auth check --provider openai-codex --json --no-refresh
 ## Vignettes
 
 - `vignette("r-extensions-and-vision", package = "piknit")` —
-  `pi_r_extension()`, `pi_image()`, context offloading, closed-loop
+  `pi_extension_workspace()`, `pi_image()`, context offloading, closed-loop
   vision diagnostics, and authoring `pi -e` extensions in R.
 - `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`,
   `pi_agent(backend = "cli")`, `files =`, and CLI maintenance helpers

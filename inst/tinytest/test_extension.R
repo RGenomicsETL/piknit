@@ -89,12 +89,12 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   unlink(fake_dir, recursive = TRUE, force = TRUE)
 }
 
-# pi_image() and pi_r_extension() tests
+# pi_image() and pi_extension_workspace() tests
 if (requireNamespace("jsonlite", quietly = TRUE)) {
   ws <- new.env(parent = globalenv())
   ws$df <- data.frame(x = 1:10, y = (1:10) * 2)
   pdir <- tempfile("piknit-plots-")
-  rext <- pi_r_extension(envir = ws, plot_dir = pdir)
+  rext <- pi_extension_workspace(envir = ws, plot_dir = pdir)
   expect_true(inherits(rext, "pi_extension"))
   expect_identical(names(rext$tools), c("r_ls", "r_eval", "r_plot"))
   expect_identical(names(rext$commands), "r-ls")

@@ -24,7 +24,7 @@ reference:
       - pi_map
       - pi_tool
       - pi_extension
-      - pi_r_extension
+      - pi_extension_workspace
       - pi_image
       - pi_command
       - pi_extension_dispatch
