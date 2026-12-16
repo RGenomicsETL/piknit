@@ -25,6 +25,7 @@ pi_run(
   session_dir = NULL,
   agent_dir = NULL,
   approve = NULL,
+  files = NULL,
   extra_args = character(),
   timeout = 300,
   dir = NULL,
@@ -83,6 +84,9 @@ prompt (\code{--append-system-prompt}).}
 
 \item{approve}{Optional logical: \code{TRUE} passes \code{--approve}, \code{FALSE} passes
 \code{--no-approve}.}
+
+\item{files}{Optional character vector of files to attach to the prompt
+(text or images), passed as Pi's positional \verb{@path} arguments.}
 
 \item{extra_args}{Optional character vector of additional raw CLI arguments.}
 

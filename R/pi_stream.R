@@ -28,7 +28,7 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
                       no_mcp = FALSE, no_context_files = FALSE,
                       system_prompt = NULL, append_system_prompt = NULL,
                       session_dir = NULL, agent_dir = NULL, approve = NULL,
-                      extra_args = character(), timeout = 300, dir = NULL,
+                      files = NULL, extra_args = character(), timeout = 300, dir = NULL,
                       on_delta = function(text) cat(text), on_event = NULL,
                       pi_bin = .pi_bin()) {
   if (!requireNamespace("processx", quietly = TRUE) ||
@@ -51,7 +51,7 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
       no_mcp = no_mcp, no_context_files = no_context_files,
       system_prompt = system_prompt, append_system_prompt = append_system_prompt,
       session_dir = session_dir, agent_dir = agent_dir, approve = approve,
-      extra_args = extra_args, quote = FALSE
+      files = files, extra_args = extra_args, quote = FALSE
     )
   )
 

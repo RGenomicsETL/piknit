@@ -16,9 +16,13 @@ reference:
       - pi_stream
       - pi_session
   - title: Durable backend
-    desc: Idempotent turns, parked R tools, and DuckDB-backed persistence over pi-durable.
+    desc: Idempotent turns, host lifecycle, and DuckDB-backed persistence over pi-durable.
     contents:
       - pi_agent
+      - pi_durable_doctor
+      - pi_durable_setup
+      - pi_durable_start
+      - pi_durable_stop
       - pi_durable_request_id
       - pi_durable_transport
   - title: Structured output & durable batch

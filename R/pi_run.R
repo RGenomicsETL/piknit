@@ -6,7 +6,8 @@
                          no_mcp = FALSE, no_context_files = FALSE,
                          system_prompt = NULL, append_system_prompt = NULL,
                          session_dir = NULL, agent_dir = NULL, approve = NULL,
-                         extra_args = character(), quote = FALSE) {
+                         files = NULL, extra_args = character(),
+                         quote = FALSE) {
   q <- if (quote) shQuote else identity
   args <- character()
   if (!is.null(provider)) args <- c(args, "--provider", q(provider))
@@ -36,7 +37,21 @@
     args <- c(args, "--session-id", q(session))
   }
   if (length(extra_args)) args <- c(args, as.character(extra_args))
-  args
+  c(args, q(.pi_file_args(files)))
+}
+
+# Validate attachments and render them as Pi's positional `@path` arguments.
+.pi_file_args <- function(files) {
+  if (is.null(files)) return(character())
+  if (!is.character(files) || anyNA(files)) {
+    stop("`files` must be a character vector of file paths.", call. = FALSE)
+  }
+  missing <- files[!file.exists(files) | dir.exists(files)]
+  if (length(missing)) {
+    stop("`files` must be existing files; not found: ",
+         paste(missing, collapse = ", "), call. = FALSE)
+  }
+  paste0("@", normalizePath(files))
 }
 
 #' Run one turn of a live Pi agent
@@ -77,6 +92,8 @@
 #' @param agent_dir Optional config directory for settings/auth (`--agent-dir`).
 #' @param approve Optional logical: `TRUE` passes `--approve`, `FALSE` passes
 #'   `--no-approve`.
+#' @param files Optional character vector of files to attach to the prompt
+#'   (text or images), passed as Pi's positional `@path` arguments.
 #' @param extra_args Optional character vector of additional raw CLI arguments.
 #' @param timeout Seconds before the turn is killed (default 300).
 #' @param dir Project root to start the agent in (its working directory). pi
@@ -102,7 +119,7 @@ pi_run <- function(prompt, model = NULL, provider = NULL, extension = NULL,
                    no_mcp = FALSE, no_context_files = FALSE,
                    system_prompt = NULL, append_system_prompt = NULL,
                    session_dir = NULL, agent_dir = NULL, approve = NULL,
-                   extra_args = character(), timeout = 300,
+                   files = NULL, extra_args = character(), timeout = 300,
                    dir = NULL, pi_bin = .pi_bin()) {
   if (!is.null(dir)) {
     old <- setwd(dir)               # pi uses the working directory as its project root
@@ -118,7 +135,7 @@ pi_run <- function(prompt, model = NULL, provider = NULL, extension = NULL,
     no_mcp = no_mcp, no_context_files = no_context_files,
     system_prompt = system_prompt, append_system_prompt = append_system_prompt,
     session_dir = session_dir, agent_dir = agent_dir, approve = approve,
-    extra_args = extra_args, quote = TRUE
+    files = files, extra_args = extra_args, quote = TRUE
   )
   # system2 with stdout/stderr = TRUE captures via a shell, which pastes args
   # unquoted; shQuote keeps a prompt with (), quotes, etc. from breaking it.

@@ -105,10 +105,18 @@ export class DurableHost {
 			if (existing) return { conversationId: conversation.id, submissionId: existing.id, submission: existing };
 			if (params.model !== undefined || params.provider !== undefined) {
 				const current = (await conversation.agent(BACKGROUND_CONTEXT)).model;
-				const model = typeof params.model === "object" ? params.model : {
-					provider: params.provider ?? current?.provider,
-					modelId: params.model ?? current?.modelId,
-				};
+				let model: { provider?: string; modelId?: string };
+				if (typeof params.model === "object") {
+					model = params.model;
+				} else if (typeof params.model === "string" && params.provider === undefined && params.model.includes("/")) {
+					const slash = params.model.indexOf("/");
+					model = { provider: params.model.slice(0, slash), modelId: params.model.slice(slash + 1) };
+				} else {
+					model = {
+						provider: params.provider ?? current?.provider,
+						modelId: params.model ?? current?.modelId,
+					};
+				}
 				if (!model.provider || !model.modelId) throw new Error("Both provider and model must be configured");
 				await conversation.configure({ model: model as ModelRef }, BACKGROUND_CONTEXT);
 			}

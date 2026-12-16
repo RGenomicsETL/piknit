@@ -19,8 +19,6 @@ library(piknit)
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 options(piknit.model = getOption("piknit.model", "openai-codex/gpt-5.6-sol"))
 pi_ok <- nzchar(Sys.which("pi"))
-node_durable_ok <- nzchar(Sys.which("node")) &&
-  dir.exists("inst/node/piknit-durable/node_modules")
 ```
 
 ## Install
@@ -78,79 +76,26 @@ s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 
 ## 4. Durable backend (`@earendil-works/pi-durable` + DuckDB)
 
-For literate rendering, **durable execution** is the target architecture:
+For literate rendering and batch extraction, **durable execution** gives you:
 
-- **Idempotent chunks**: `pi_durable_request_id()` hashes `(document, label, prompt, model)` so re-rendering after a crash returns the stored answer instead of paying twice.
-- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))` declares explicit replay semantics for R tools.
-- **Plain DuckDB tables**: `inst/node/piknit-durable` implements `@earendil-works/pi-durable`'s 17-method `Storage` interface directly on DuckDB (`DucknngStorage`, passing 97/97 `registerStorageConformance` tests including close/reopen after every commit), `DurableHost`, `openDurableEndpoint()` (NNG JSON-RPC over `ducknng`), and `createPiAuth()` delegating to `pi auth`.
+- **Idempotent turns**: `pi_durable_request_id()` hashes `(document, label, prompt, model)` so re-rendering or resuming an interrupted `pi_map()` replays completed items from DuckDB instead of paying twice.
+- **Structured output & batching**: `pi_type_*` JSON Schema builders, `pi_ask_structured()`, and resumable `pi_map()` returning typed R lists and data frames.
+- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))` with `pi_tool_registry()`, `pi_tool_dispatch()`, and `pi_tool_reply()`.
+- **Host lifecycle from R**: `pi_durable_doctor()`, `pi_durable_setup()`, `pi_durable_start()`, and `pi_durable_stop()`.
 
-### Live DuckDB durable round-trip (idempotency + reopen)
-
-Runs `openDurableHost()` against a temporary file-backed DuckDB database with `pi-ai`'s offline `faux` provider, submits the same `requestId` twice, closes and reopens the database, and queries the DuckDB tables directly:
-
-```{r durable-node-eval, eval = node_durable_ok}
-script <- '
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-import { openDurableHost } from "./src/index.ts";
-
-const dir = await mkdtemp(join(tmpdir(), "piknit-readme-"));
-const db = join(dir, "durable.duckdb");
-try {
-  const faux = fauxProvider({ provider: "faux", models: [{ id: "m1" }] });
-  faux.setResponses([fauxAssistantMessage("Cached durable answer from DuckDB.")]);
-
-  const h1 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
-  const reqId = "piknit-readme-chunk-1";
-  const first = await h1.submit({ prompt: "Summarize results", requestId: reqId });
-  const waited = await h1.wait({ submissionId: first.submissionId });
-  const replay = await h1.submit({ prompt: "Summarize results", requestId: reqId });
-  await h1.close();
-
-  const h2 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
-  const afterReopen = await h2.submit({ prompt: "Summarize results", requestId: reqId });
-  const reader = await h2.storage.duckdbConnection.runAndReadAll(`
-    SELECT
-      (SELECT COUNT(*) FROM durable_conversations) AS conversations,
-      (SELECT COUNT(*) FROM durable_entries) AS entries,
-      (SELECT COUNT(*) FROM durable_submissions) AS submissions
-  `);
-  const [counts] = reader.getRowObjects();
-  console.log(JSON.stringify({
-    reply: waited.reply,
-    same_submission_on_replay: first.submissionId === replay.submissionId,
-    same_submission_after_reopen: first.submissionId === afterReopen.submissionId,
-    conversations: Number(counts.conversations),
-    entries: Number(counts.entries),
-    submissions: Number(counts.submissions)
-  }));
-  await h2.close();
-} finally {
-  await rm(dir, { recursive: true, force: true });
-}
-'
-out <- local({
-  old <- setwd("inst/node/piknit-durable")
-  on.exit(setwd(old), add = TRUE)
-  system2("node", c("--input-type=module"), input = script, stdout = TRUE)
-})
-if (!is.null(attr(out, "status")) && attr(out, "status") != 0L) stop("Durable node check failed")
-as.data.frame(jsonlite::fromJSON(paste(out, collapse = "\n")))
+```{r durable-doctor}
+pi_durable_doctor()
 ```
 
-### Live R durable client
-
-```{r durable-r-eval}
-req_id <- pi_durable_request_id("README.Rmd", "summary", "Summarize the run", model = "openai-codex/gpt-5.6-sol")
-tool <- pi_tool(
-  fn = function(x) mean(x),
-  name = "r_mean",
-  description = "Compute the arithmetic mean of a numeric vector",
-  replay = "safe"
+```{r durable-structured}
+schema <- pi_type_object(
+  language = pi_type_string("Programming language"),
+  paradigm = pi_type_enum(c("literate", "imperative", "functional"))
 )
-c(request_id = req_id, tool_name = tool$name, replay = tool$replay)
+
+# Deterministic chunk request id + R tool declaration
+pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
+pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 ```
 
 ## Vignettes
