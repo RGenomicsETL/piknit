@@ -125,6 +125,20 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
     expect_true(isTRUE(wired$ok))
     expect_true(is.list(wired$value[["__piknit_content"]]))
     expect_identical(wired$value[["__piknit_content"]][[2L]]$type, "image")
+
+    # Multi-image + text list return from any custom pi_tool()
+    multi_tool <- pi_tool(
+      fn = function() list("Two views:", pi_image(file.path(pdir, "scatter.png")),
+                           pi_image(file.path(pdir, "scatter.png"), caption = "second")),
+      name = "multi_img",
+      description = "Return text and two images"
+    )
+    multi_ext <- pi_extension("multi", tools = multi_tool)
+    m_res <- pi_extension_dispatch(multi_ext, list(type = "tool", name = "multi_img", params = list()))
+    expect_true(isTRUE(m_res$ok))
+    expect_equal(length(m_res$content), 4L)
+    expect_identical(vapply(m_res$content, `[[`, character(1), "type"),
+                     c("text", "image", "text", "image"))
   }
   unlink(pdir, recursive = TRUE)
 }

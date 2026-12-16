@@ -136,9 +136,11 @@ pi_extension_dispatch <- function(ext, request) {
     if (!is.list(params)) params <- as.list(params)
     return(tryCatch({
       val <- do.call(tool$fn, params)
-      if (inherits(val, "pi_image")) {
-        blocks <- .pi_image_blocks(val)
-        return(list(ok = TRUE, text = val$caption %||% val$path %||% "", content = blocks, error = NULL))
+      blocks <- .pi_content_blocks(val)
+      if (!is.null(blocks)) {
+        txt <- paste(vapply(Filter(function(b) identical(b$type, "text"), blocks),
+                            `[[`, character(1), "text"), collapse = "\n")
+        return(list(ok = TRUE, text = txt, content = blocks, error = NULL))
       }
       list(ok = TRUE, text = .pi_extension_format_value(val), error = NULL)
     }, error = function(e) {
@@ -423,10 +425,25 @@ pi_image <- function(path, caption = NULL, mime_type = NULL) {
   blocks
 }
 
-.pi_tool_value_wire <- function(val) {
-  if (inherits(val, "pi_image")) {
-    return(list("__piknit_content" = .pi_image_blocks(val)))
+.pi_content_blocks <- function(val) {
+  if (inherits(val, "pi_image")) return(.pi_image_blocks(val))
+  if (is.list(val) && length(val) > 0L && any(vapply(val, inherits, logical(1), "pi_image"))) {
+    blocks <- list()
+    for (item in val) {
+      if (inherits(item, "pi_image")) {
+        blocks <- c(blocks, .pi_image_blocks(item))
+      } else if (!is.null(item)) {
+        blocks[[length(blocks) + 1L]] <- list(type = "text", text = .pi_extension_format_value(item))
+      }
+    }
+    return(blocks)
   }
+  NULL
+}
+
+.pi_tool_value_wire <- function(val) {
+  blocks <- .pi_content_blocks(val)
+  if (!is.null(blocks)) return(list("__piknit_content" = blocks))
   val
 }
 
