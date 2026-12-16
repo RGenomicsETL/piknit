@@ -12,7 +12,14 @@
 #'   streams (default writes it to the console with [cat()]). `NULL` suppresses
 #'   live output.
 #' @param on_event Optional function called with every parsed JSON event (a
-#'   named list), e.g. to react to `message_update` tool calls or `turn_end`.
+#'   named list), e.g. to react to `message_update` tool calls, `setStatus`, or
+#'   `turn_end`.
+#' @param on_ui Optional handler `function(request)` for interactive Pi
+#'   extension UI dialogs (`confirm`, `select`, `input`, `editor`). Return a
+#'   logical for `confirm`, a string for `select`/`input`/`editor`, or `NULL`
+#'   to cancel. When `NULL`, uses `utils::askYesNo()`/`utils::menu()`/`readline()`
+#'   in interactive R sessions, or replies `cancelled = TRUE` non-interactively
+#'   so dialogs never stall.
 #' @return A [pi_reply] with the full assistant text, accumulated from the deltas.
 #' @seealso [pi_run()] for a simpler blocking turn.
 #' @export
@@ -30,7 +37,7 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
                       session_dir = NULL, agent_dir = NULL, approve = NULL,
                       files = NULL, extra_args = character(), timeout = 300, dir = NULL,
                       on_delta = function(text) cat(text), on_event = NULL,
-                      pi_bin = .pi_bin()) {
+                      on_ui = NULL, pi_bin = .pi_bin()) {
   if (!requireNamespace("processx", quietly = TRUE) ||
       !requireNamespace("jsonlite", quietly = TRUE)) {
     stop("pi_stream() needs the 'processx' and 'jsonlite' packages.", call. = FALSE)
@@ -79,9 +86,13 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
       ev <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
       if (is.null(ev)) next
       if (!is.null(on_event)) on_event(ev)
-      if (identical(ev$type, "extension_ui_request") && identical(ev$method, "notify") &&
-          is.character(ev$message) && length(ev$message) == 1L) {
-        notices <- c(notices, ev$message)
+      if (identical(ev$type, "extension_ui_request")) {
+        if (identical(ev$method, "notify") && is.character(ev$message) && length(ev$message) == 1L) {
+          notices <- c(notices, ev$message)
+        } else if (ev$method %in% c("confirm", "select", "input", "editor") && !is.null(ev$id)) {
+          resp <- .pi_ui_response(ev, on_ui = on_ui)
+          proc$write_input(paste0(jsonlite::toJSON(resp, auto_unbox = TRUE), "\n"))
+        }
       }
       if (identical(ev$type, "response") && identical(ev$command, "prompt")) {
         if (isFALSE(ev$success)) {
@@ -122,4 +133,40 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
   if (handled && length(text) == 0L && nzchar(full) && !is.null(on_delta)) on_delta(full)
   new_pi_reply(if (nzchar(full)) strsplit(full, "\n", fixed = TRUE)[[1]] else character(0),
                prompt = prompt, model = model)
+}
+
+.pi_ui_response <- function(ev, on_ui = NULL) {
+  method <- ev$method
+  id <- ev$id
+  cancel <- list(type = "extension_ui_response", id = id, cancelled = TRUE)
+
+  if (is.function(on_ui)) {
+    ans <- tryCatch(on_ui(ev), error = function(e) NULL)
+    if (is.null(ans) || (is.list(ans) && isTRUE(ans$cancelled))) return(cancel)
+    if (identical(method, "confirm")) {
+      val <- if (is.list(ans)) ans$confirmed else ans
+      return(list(type = "extension_ui_response", id = id, confirmed = isTRUE(val)))
+    }
+    val <- if (is.list(ans)) ans$value else ans
+    if (is.null(val) || length(val) == 0L || is.na(val[[1L]])) return(cancel)
+    return(list(type = "extension_ui_response", id = id, value = as.character(val[[1L]])))
+  }
+
+  if (!interactive()) return(cancel)
+
+  if (identical(method, "confirm")) {
+    ans <- utils::askYesNo(ev$title %||% ev$message %||% "Confirm?")
+    if (is.na(ans)) return(cancel)
+    return(list(type = "extension_ui_response", id = id, confirmed = isTRUE(ans)))
+  }
+  if (identical(method, "select")) {
+    opts <- as.character(unlist(ev$options %||% character(0), use.names = FALSE))
+    if (length(opts) == 0L) return(cancel)
+    idx <- utils::menu(opts, title = ev$title %||% "Select:")
+    if (identical(idx, 0L)) return(cancel)
+    return(list(type = "extension_ui_response", id = id, value = opts[[idx]]))
+  }
+  val <- readline(paste0(ev$title %||% "Input", ": "))
+  if (!nzchar(val)) return(cancel)
+  list(type = "extension_ui_response", id = id, value = val)
 }

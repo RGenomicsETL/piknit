@@ -98,7 +98,34 @@ if (.Platform$OS.type == "unix") {
     cli_ag <- pi_agent(backend = "cli", pi_bin = rpc_pi)
     expect_identical(as.character(cli_ag$slash("cache")), "Cache: 0 misses")
 
-    unlink(rpc_pi)
+    # Interactive extension_ui_request -> extension_ui_response round-trip
+    ui_pi <- tempfile("fake-ui-pi-")
+    writeLines(c(
+      "#!/bin/sh",
+      "IFS= read -r prompt_line",
+      'echo \'{"type":"extension_ui_request","id":"u1","method":"confirm","title":"Proceed?"}\'',
+      "IFS= read -r resp_line",
+      'case "$resp_line" in',
+      '  *"\\"confirmed\\":true"*) echo \'{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"CONFIRMED"}}\' ;;',
+      '  *"\\"cancelled\\":true"*) echo \'{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"CANCELLED"}}\' ;;',
+      '  *) echo \'{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"OTHER"}}\' ;;',
+      "esac",
+      'echo \'{"type":"agent_end"}\''
+    ), ui_pi)
+    Sys.chmod(ui_pi, "0755")
+
+    ui_yes <- pi_stream("do it", on_delta = NULL,
+                        on_ui = function(req) identical(req$method, "confirm"),
+                        pi_bin = ui_pi)
+    expect_identical(as.character(ui_yes), "CONFIRMED")
+
+    # Non-interactive with on_ui = NULL auto-cancels instead of stalling
+    if (!interactive()) {
+      ui_cancel <- pi_stream("do it", on_delta = NULL, pi_bin = ui_pi)
+      expect_identical(as.character(ui_cancel), "CANCELLED")
+    }
+
+    unlink(c(rpc_pi, ui_pi))
   }
 
   unlink(fake_pi)

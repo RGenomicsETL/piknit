@@ -31,6 +31,7 @@ pi_stream(
   dir = NULL,
   on_delta = function(text) cat(text),
   on_event = NULL,
+  on_ui = NULL,
   pi_bin = .pi_bin()
 )
 }
@@ -105,7 +106,15 @@ streams (default writes it to the console with \code{\link[=cat]{cat()}}). \code
 live output.}
 
 \item{on_event}{Optional function called with every parsed JSON event (a
-named list), e.g. to react to \code{message_update} tool calls or \code{turn_end}.}
+named list), e.g. to react to \code{message_update} tool calls, \code{setStatus}, or
+\code{turn_end}.}
+
+\item{on_ui}{Optional handler \verb{function(request)} for interactive Pi
+extension UI dialogs (\code{confirm}, \code{select}, \code{input}, \code{editor}). Return a
+logical for \code{confirm}, a string for \code{select}/\code{input}/\code{editor}, or \code{NULL}
+to cancel. When \code{NULL}, uses \code{utils::askYesNo()}/\code{utils::menu()}/\code{readline()}
+in interactive R sessions, or replies \code{cancelled = TRUE} non-interactively
+so dialogs never stall.}
 
 \item{pi_bin}{Path to the pi binary (default resolves \code{piknit.bin} /
 \code{PIKNIT_PI} / "pi").}
