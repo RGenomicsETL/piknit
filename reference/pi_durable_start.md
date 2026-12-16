@@ -15,6 +15,7 @@ pi_durable_start(
   extension_path = NULL,
   dir = NULL,
   timeout = 15,
+  tools = NULL,
   extra_args = character()
 )
 ```
@@ -46,6 +47,13 @@ pi_durable_start(
 - timeout:
 
   Seconds to wait for the host to listen.
+
+- tools:
+
+  Optional `pi_tool` or list of `pi_tool` objects from
+  [`pi_tool()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool.md).
+  Registered as proxy tools on the host so model tool calls bounce back
+  and execute directly in your live R session.
 
 - extra_args:
 

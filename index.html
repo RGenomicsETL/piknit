@@ -71,7 +71,7 @@
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
 <blockquote>
-<p>Literate programming combines code and explanatory prose into a human-readable document that also produces executable software.</p>
+<p>Literate programming presents code and its explanation together as a human-readable narrative.</p>
 </blockquote>
 </div>
 <div class="section level2">
@@ -89,7 +89,7 @@
 </h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/pi_run.html">pi_run</a></span><span class="op">(</span><span class="st">"In one short sentence, what is a coding agent?"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; A coding agent is an AI that autonomously inspects, writes, tests, and improves code.</span></span></code></pre></div>
+<span><span class="co">#&gt; A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="streaming-over---mode-rpc-pi_stream">Streaming over <code>--mode rpc</code> (<code>pi_stream</code>)<a class="anchor" aria-label="anchor" href="#streaming-over---mode-rpc-pi_stream"></a>
@@ -103,7 +103,7 @@
 <span><span class="va">deltas</span></span>
 <span><span class="co">#&gt; [1] 6</span></span>
 <span><span class="va">reply</span></span>
-<span><span class="co">#&gt; To ensure examples remain accurate.</span></span></code></pre></div>
+<span><span class="co">#&gt; To ensure instructions remain accurate.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="multi-turn-session-memory-pi_session">Multi-turn session memory (<code>pi_session</code>)<a class="anchor" aria-label="anchor" href="#multi-turn-session-memory-pi_session"></a>
@@ -111,7 +111,7 @@
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_session.html">pi_session</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797454774-625440'; creating a new session with that id.</span></span>
+<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797455160-508896'; creating a new session with that id.</span></span>
 <span><span class="co">#&gt; stored.</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; QUARTZ-9</span></span></code></pre></div>
@@ -155,23 +155,23 @@
 <span><span class="co">#&gt; $paradigm</span></span>
 <span><span class="co">#&gt; [1] "literate"</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="r-functions-as-agent-tools-pi_tool">R functions as agent tools (<code>pi_tool</code>)<a class="anchor" aria-label="anchor" href="#r-functions-as-agent-tools-pi_tool"></a>
+<h3 id="r-functions-as-live-agent-tools-pi_tool">R functions as live agent tools (<code>pi_tool</code>)<a class="anchor" aria-label="anchor" href="#r-functions-as-live-agent-tools-pi_tool"></a>
 </h3>
+<p>Pass <code><a href="reference/pi_tool.html">pi_tool()</a></code> objects directly to <code>pi_durable_start(tools = ...)</code>. Like <code>pi-claude-code</code> in reverse, Pi exposes them as proxy tools and bounces every model tool call straight back to your live R session:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">r_mean</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool.html">pi_tool</a></span><span class="op">(</span></span>
-<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
-<span>  name <span class="op">=</span> <span class="st">"r_mean"</span>,</span>
-<span>  description <span class="op">=</span> <span class="st">"Compute the arithmetic mean of a numeric vector"</span>,</span>
-<span>  params <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_array</a></span><span class="op">(</span><span class="fu"><a href="reference/pi_schema.html">pi_type_number</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">r_secret_formula</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool.html">pi_tool</a></span><span class="op">(</span></span>
+<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fl">42</span> <span class="op">+</span> <span class="fl">7</span>,</span>
+<span>  name <span class="op">=</span> <span class="st">"r_secret_formula"</span>,</span>
+<span>  description <span class="op">=</span> <span class="st">"Apply the secret R formula to a number x"</span>,</span>
+<span>  params <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_number</a></span><span class="op">(</span><span class="st">"Input number"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">registry</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool_registry.html">pi_tool_registry</a></span><span class="op">(</span><span class="va">r_mean</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/pi_tool_dispatch.html">pi_tool_dispatch</a></span><span class="op">(</span><span class="va">registry</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"r_mean"</span>, args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; $ok</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $value</span></span>
-<span><span class="co">#&gt; [1] 20</span></span></code></pre></div>
+<span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>, tools <span class="op">=</span> <span class="va">r_secret_formula</span><span class="op">)</span></span>
+<span><span class="va">agent</span> <span class="op">&lt;-</span> <span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
+<span><span class="va">agent</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Call r_secret_formula with x = 3 and reply with only the returned number."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; 133</span></span>
+<span><span class="va">agent</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
