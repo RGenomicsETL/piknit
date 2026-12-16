@@ -27,6 +27,7 @@ Two ways to use it:
 ```{r setup, include = FALSE}
 library(piknit)
 knitr::opts_chunk$set(comment = "")
+options(piknit.model = getOption("piknit.model", "gpt-5.6-sol"))
 # the live chunks need the pi CLI; where it is absent (e.g. CI) they are skipped
 pi_ok <- nzchar(Sys.which("pi"))
 ```
@@ -57,7 +58,7 @@ calls wired into a render.
 ## The `pi` engine — the chunk body is the prompt
 
 Write a prompt in a ```` ```{pi} ```` chunk; at render time a live agent turn runs and its reply is woven in under
-the exact command used. A small, fast model (`gpt-5.3-codex-spark` by default) keeps a live turn to seconds.
+the exact command used. A small, fast model (set via `options(piknit.model = ...)`) keeps a live turn to seconds.
 
 ````
 ```{pi}`r ''`
@@ -112,6 +113,29 @@ long-lived process, so an earlier chunk's result is in scope later:
 s <- pi_session(dir = "~/pi-bio-agent", extension = "extensions/pi-coding-agent/index.ts")
 s$ask("Load examples/variant-counts/manifest.json and count variants by consequence.")
 s$ask("Now express the same counts as percentages.")  # remembers the table above
+```
+
+## Durable backend (`@earendil-works/pi-durable` + DuckDB)
+
+For literate rendering, a **durable** backend is the right default target:
+
+- **Idempotent chunks** — `pi_durable_request_id(document, label, prompt, model)` derives a stable `requestId` so re-rendering after a crash returns the stored answer instead of paying for the same turn twice.
+- **Parked R tools** — `pi_tool(fn, name, description, params, replay = c("safe", "unsafe"))` declares R tools with explicit replay semantics.
+- **Plain DuckDB tables** — `inst/node/piknit-durable` implements `@earendil-works/pi-durable`'s 17-method `Storage` interface directly on DuckDB (`DucknngStorage`, passing 97/97 `registerStorageConformance` tests including close/reopen after every commit) plus `DurableHost` and a `CredentialStore` delegating to `pi auth`.
+
+The CLI `pi` backend remains available for chunks that depend on existing `pi` CLI extensions (`-e`, `settings.json` packages), since `@earendil-works/pi-durable` has a separate extension API.
+
+```{r durable-demo}
+req_id <- pi_durable_request_id("README.Rmd", "summary", "Summarize the run", model = "gpt-5.6-sol")
+req_id
+
+tool <- pi_tool(
+  fn = function(x) mean(x),
+  name = "r_mean",
+  description = "Compute the arithmetic mean of a numeric vector",
+  replay = "safe"
+)
+tool$replay
 ```
 
 ## Why

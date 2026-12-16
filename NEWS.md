@@ -1,3 +1,20 @@
+# piknit (development version)
+
+* Added a DuckDB-backed storage implementation (`DucknngStorage`) for
+  `@earendil-works/pi-durable` under `inst/node/piknit-durable/`, verified
+  against `registerStorageConformance` (`:memory:`, file-backed, and reopen
+  after every commit; 97/97 tests).
+* Added `DurableHost` (`submit`, `wait`, `events`, `signal`, `abort`, `fork`,
+  `entries`, `usage`, and whitelisted `dispatch`) tested offline with `pi-ai`'s
+  `faux` provider.
+* Added a pluggable `CredentialStore` (`src/auth/codex-auth.ts`) defaulting to
+  Pi's `pi auth` CLI (no lock contention on `~/.pi/agent/auth.json` and no
+  ambient environment credential reads inside providers), with an explicit
+  `0600` file-backed single-flight refresh store for fallback/testing.
+* Added the R durable client API: `pi_agent(backend = "durable")`, `pi_tool()`,
+  `pi_durable_request_id()`, and `pi_durable_transport()` (`Rducknng`-backed
+  with injectable transport for offline `tinytest` coverage).
+
 # piknit 0.1.2
 
 * `pi` cells fail the render when Pi exits nonzero and support

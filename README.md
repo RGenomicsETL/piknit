@@ -48,7 +48,7 @@ reply <- pi_run("In one sentence, what is a coding agent?")
 reply
 ```
 
-    A coding agent is an AI assistant that can inspect, modify, run, and test code using tool-based actions to autonomously help implement or fix software.
+    A coding agent is an AI system that can inspect, modify, and test software to complete development tasks.
 
 Point it at an extension (`extension = "path/to/index.ts"`) to give the
 agent tools. That is the whole embedding: `pi_run()` is one turn,
@@ -59,23 +59,20 @@ below are just these calls wired into a render.
 
 Write a prompt in a ```` ```{pi} ```` chunk; at render time a live agent
 turn runs and its reply is woven in under the exact command used. A
-small, fast model (`gpt-5.3-codex-spark` by default) keeps a live turn
-to seconds.
+small, fast model (set via `options(piknit.model = ...)`) keeps a live
+turn to seconds.
 
     ```{pi}
     In one sentence, what is literate programming?
     ```
 
 ``` sh
-pi --model gpt-5.3-codex-spark -p \
-  "In one sentence, what is literate programming?"
+'pi' --provider 'openai-codex' --model 'gpt-5.6-sol' --no-session -p \
+  'In one sentence, what is literate programming?'
 ```
 
-> Literate programming is a software development style in which you
-> write programs as a human-readable narrative—interleaving explanation
-> and documentation with code so that the program is meant to be read
-> and understood as a piece of literature, not just executed by a
-> machine.
+> Literate programming is writing software as a human-readable
+> explanation interwoven with executable code.
 
 ## The `pish` engine — fail-loud shell
 
@@ -122,6 +119,48 @@ s <- pi_session(dir = "~/pi-bio-agent", extension = "extensions/pi-coding-agent/
 s$ask("Load examples/variant-counts/manifest.json and count variants by consequence.")
 s$ask("Now express the same counts as percentages.")  # remembers the table above
 ```
+
+## Durable backend (`@earendil-works/pi-durable` + DuckDB)
+
+For literate rendering, a **durable** backend is the right default
+target:
+
+- **Idempotent chunks** —
+  `pi_durable_request_id(document, label, prompt, model)` derives a
+  stable `requestId` so re-rendering after a crash returns the stored
+  answer instead of paying for the same turn twice.
+- **Parked R tools** —
+  `pi_tool(fn, name, description, params, replay = c("safe", "unsafe"))`
+  declares R tools with explicit replay semantics.
+- **Plain DuckDB tables** — `inst/node/piknit-durable` implements
+  `@earendil-works/pi-durable`’s 17-method `Storage` interface directly
+  on DuckDB (`DucknngStorage`, passing 97/97
+  `registerStorageConformance` tests including close/reopen after every
+  commit) plus `DurableHost` and a `CredentialStore` delegating to
+  `pi auth`.
+
+The CLI `pi` backend remains available for chunks that depend on
+existing `pi` CLI extensions (`-e`, `settings.json` packages), since
+`@earendil-works/pi-durable` has a separate extension API.
+
+``` r
+req_id <- pi_durable_request_id("README.Rmd", "summary", "Summarize the run", model = "gpt-5.6-sol")
+req_id
+```
+
+    [1] "piknit-79875da9c7d856884b58742a076dc3be"
+
+``` r
+tool <- pi_tool(
+  fn = function(x) mean(x),
+  name = "r_mean",
+  description = "Compute the arithmetic mean of a numeric vector",
+  replay = "safe"
+)
+tool$replay
+```
+
+    [1] "safe"
 
 ## Why
 

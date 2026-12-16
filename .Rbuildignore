@@ -9,3 +9,5 @@
 ^Makefile$
 ^docs$
 ^\.gitignore$
+^inst/node/piknit-durable/node_modules$
+^inst/node/piknit-durable/test$

@@ -15,11 +15,12 @@ Description: Embed the Pi coding agent in R. Drive a live agent from R with a
 License: GPL (>= 2)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Imports:
     knitr,
     utils
 Suggests:
+    DBI,
+    Rducknng,
     rmarkdown,
     pkgdown,
     processx,
@@ -28,3 +29,4 @@ Suggests:
 URL: https://github.com/sounkou-bioinfo/piknit
 BugReports: https://github.com/sounkou-bioinfo/piknit/issues
 SystemRequirements: pi (the Pi coding agent CLI) available on the PATH
+Config/roxygen2/version: 8.1.1

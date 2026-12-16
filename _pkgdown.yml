@@ -9,6 +9,13 @@ reference:
       - pi_run
       - pi_stream
       - pi_session
+  - title: Durable backend
+    desc: Idempotent turns, parked R tools, and DuckDB-backed persistence over pi-durable.
+    contents:
+      - pi_agent
+      - pi_tool
+      - pi_durable_request_id
+      - pi_durable_transport
   - title: The reply object
     desc: The classed value an agent turn returns.
     contents:
