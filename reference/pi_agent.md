@@ -52,6 +52,20 @@ For `backend = "durable"`, a `pi_durable_agent` environment with:
   [`pi_type_boolean()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md),
   [`pi_type_number()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)).
 
+- `configure(model = NULL, thinking = NULL, instructions = NULL, max_turns = NULL, compaction = NULL)`:
+  update agent settings (including mid-turn model/thinking switches and
+  auto-compaction settings).
+
+- `compact(instructions = NULL)`: trigger manual context compaction.
+
+- `reset(handoff = NULL)`: start a fresh context with optional handoff
+  text.
+
+- `rename(name)`, `sessions(limit = 100L, cursor = NULL)`, and
+  `resume(session = NULL)`: name, list, and resume persisted durable
+  conversations by name, numeric ID, or most recent (`NULL`). Also works
+  via `agent$slash("resume", ...)`.
+
 - `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
   `usage()`, `abort(...)`, `signal(...)`, `steer(...)`, and
   [`close()`](https://rdrr.io/r/base/connections.html).
