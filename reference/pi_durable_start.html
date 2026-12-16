@@ -56,6 +56,7 @@ host resumes them.</p>
 <span>  dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  timeout <span class="op">=</span> <span class="fl">15</span>,</span>
 <span>  tools <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  extensions <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  extra_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -93,6 +94,12 @@ host resumes them.</p>
 <dd><p>Optional <code>pi_tool</code> or list of <code>pi_tool</code> objects from
 <code><a href="pi_tool.html">pi_tool()</a></code>. Registered as proxy tools on the host so model tool calls
 bounce back and execute directly in your live R session.</p></dd>
+
+
+<dt id="arg-extensions">extensions<a class="anchor" aria-label="anchor" href="#arg-extensions"></a></dt>
+<dd><p>Optional <code><a href="pi_extension.html">pi_extension()</a></code> or list of <code><a href="pi_extension.html">pi_extension()</a></code>
+objects whose tools, system-prompt sections, and slash commands are
+registered on the host.</p></dd>
 
 
 <dt id="arg-extra-args">extra_args<a class="anchor" aria-label="anchor" href="#arg-extra-args"></a></dt>

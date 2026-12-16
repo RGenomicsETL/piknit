@@ -27,6 +27,16 @@ batching, and R tools.
   : Ask a Pi agent for a batch of replies
 - [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
   : Describe an R tool for a durable agent
+- [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
+  : Author a Pi extension in R
+- [`pi_command()`](https://rgenomicsetl.github.io/piknit/reference/pi_command.md)
+  : Define a Pi slash command in R
+- [`pi_extension_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_dispatch.md)
+  : Dispatch one extension request in R
+- [`pi_extension_write_shim()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_write_shim.md)
+  : Write a Pi CLI extension shim backed by an R ducknng server
+- [`pi_extension_serve()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_serve.md)
+  : Serve an R-authored Pi extension over ducknng NNG
 
 ## One-shot CLI & knitr engines
 

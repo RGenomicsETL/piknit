@@ -16,6 +16,7 @@ pi_durable_start(
   dir = NULL,
   timeout = 15,
   tools = NULL,
+  extensions = NULL,
   extra_args = character()
 )
 ```
@@ -54,6 +55,15 @@ pi_durable_start(
   [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md).
   Registered as proxy tools on the host so model tool calls bounce back
   and execute directly in your live R session.
+
+- extensions:
+
+  Optional
+  [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
+  or list of
+  [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
+  objects whose tools, system-prompt sections, and slash commands are
+  registered on the host.
 
 - extra_args:
 
