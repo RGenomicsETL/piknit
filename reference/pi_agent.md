@@ -45,6 +45,13 @@ For `backend = "durable"`, a `pi_durable_agent` environment with:
 - `stream(prompt, on_delta = NULL, ...)`: alias for
   `ask(prompt, on_delta = on_delta, ...)`.
 
+- `classify(state, schema, model = NULL, details = FALSE)`: stateless
+  calibrated decision/classifier call reusing
+  [`pi_type_object()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
+  ([`pi_type_enum()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md),
+  [`pi_type_boolean()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md),
+  [`pi_type_number()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)).
+
 - `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
   `usage()`, `abort(...)`, `signal(...)`, `steer(...)`, and
   [`close()`](https://rdrr.io/r/base/connections.html).

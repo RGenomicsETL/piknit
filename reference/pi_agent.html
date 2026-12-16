@@ -77,6 +77,9 @@ automatically executing any registered R <code>tools</code>.</p></li>
 <code>wait(submit(...), on_delta = on_delta)</code>.</p></li>
 <li><p><code>stream(prompt, on_delta = NULL, ...)</code>: alias for
 <code>ask(prompt, on_delta = on_delta, ...)</code>.</p></li>
+<li><p><code>classify(state, schema, model = NULL, details = FALSE)</code>: stateless
+calibrated decision/classifier call reusing <code><a href="pi_schema.html">pi_type_object()</a></code>
+(<code><a href="pi_schema.html">pi_type_enum()</a></code>, <code><a href="pi_schema.html">pi_type_boolean()</a></code>, <code><a href="pi_schema.html">pi_type_number()</a></code>).</p></li>
 <li><p><code>fork(at_entry_id = NULL)</code>, <code>entries(limit = 100L, cursor = NULL)</code>,
 <code>usage()</code>, <code>abort(...)</code>, <code>signal(...)</code>, <code>steer(...)</code>, and <code><a href="https://rdrr.io/r/base/connections.html" class="external-link">close()</a></code>.</p></li>
 </ul><p>For <code>backend = "cli"</code>, a <code>pi_cli_agent</code> (also <code>pi_rpc_agent</code>) list with
