@@ -37,8 +37,8 @@ weaves the real reply in as a blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming combines code with human-readable explanation in
-> a document organized for understanding.
+> Literate programming combines code and explanatory prose into a
+> human-readable document that also produces executable software.
 
 ## 2. Fail-loud `{pish}` engine
 
@@ -59,7 +59,7 @@ pi auth check --provider openai-codex --json --no-refresh
 
 ``` r
 pi_run("In one short sentence, what is a coding agent?")
-#> A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.
+#> A coding agent is an AI that autonomously inspects, writes, tests, and improves code.
 ```
 
 ### Streaming over `--mode rpc` (`pi_stream`)
@@ -73,7 +73,7 @@ reply <- pi_stream(
 deltas
 #> [1] 6
 reply
-#> Tests ensure documentation stays accurate.
+#> To ensure examples remain accurate.
 ```
 
 ### Multi-turn session memory (`pi_session`)
@@ -81,7 +81,7 @@ reply
 ``` r
 s <- pi_session()
 s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> Warning: No project session found with id 'piknit-1797454365-996502'; creating a new session with that id.
+#> Warning: No project session found with id 'piknit-1797454774-625440'; creating a new session with that id.
 #> stored.
 s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
@@ -121,7 +121,6 @@ schema <- pi_type_object(
   paradigm = pi_type_enum(c("literate", "imperative", "functional"))
 )
 
-# Deterministic chunk request id + R tool declaration
 pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
 #> [1] "piknit-7533dd814041cfda765e22df1067c639"
 pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
@@ -132,13 +131,35 @@ pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 #> [1] "literate"
 ```
 
+### R functions as agent tools (`pi_tool`)
+
+``` r
+r_mean <- pi_tool(
+  fn = function(x) mean(as.numeric(x), na.rm = TRUE),
+  name = "r_mean",
+  description = "Compute the arithmetic mean of a numeric vector",
+  params = pi_type_object(x = pi_type_array(pi_type_number()))
+)
+
+registry <- pi_tool_registry(r_mean)
+pi_tool_dispatch(registry, list(name = "r_mean", args = list(x = c(10, 20, 30))))
+#> $ok
+#> [1] TRUE
+#> 
+#> $value
+#> [1] 20
+```
+
 ## Vignettes
 
 - `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`,
-  `pi_run()`, `pi_stream()`, and `pi_session()`.
-- `vignette("durable-backend", package = "piknit")` — `DucknngStorage`,
-  `pi_agent(backend = "durable")`, idempotent `requestId`s, and parked R
-  tools.
+  `pi_run()`, `files =`, `pi_stream()`, `pi_session()`, and CLI
+  maintenance helpers.
+- `vignette("durable-execution", package = "piknit")` —
+  `pi_durable_start()`, DuckDB persistence, idempotent `requestId`s,
+  `fork()`, and crash/reopen recovery.
+- `vignette("structured-and-batch", package = "piknit")` — `pi_type_*()`
+  schemas, `pi_ask_structured()`, and resumable `pi_map()` batches.
 
 ## License
 

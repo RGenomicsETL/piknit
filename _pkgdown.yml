@@ -6,7 +6,8 @@ articles:
   - title: Guides
     contents:
       - literate-engines
-      - durable-backend
+      - durable-execution
+      - structured-and-batch
 
 reference:
   - title: Embed the agent in R

@@ -93,15 +93,29 @@ schema <- pi_type_object(
   paradigm = pi_type_enum(c("literate", "imperative", "functional"))
 )
 
-# Deterministic chunk request id + R tool declaration
 pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
 pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 ```
 
+### R functions as agent tools (`pi_tool`)
+
+```{r r-tools}
+r_mean <- pi_tool(
+  fn = function(x) mean(as.numeric(x), na.rm = TRUE),
+  name = "r_mean",
+  description = "Compute the arithmetic mean of a numeric vector",
+  params = pi_type_object(x = pi_type_array(pi_type_number()))
+)
+
+registry <- pi_tool_registry(r_mean)
+pi_tool_dispatch(registry, list(name = "r_mean", args = list(x = c(10, 20, 30))))
+```
+
 ## Vignettes
 
-- `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`, `pi_run()`, `pi_stream()`, and `pi_session()`.
-- `vignette("durable-backend", package = "piknit")` — `DucknngStorage`, `pi_agent(backend = "durable")`, idempotent `requestId`s, and parked R tools.
+- `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`, `pi_run()`, `files =`, `pi_stream()`, `pi_session()`, and CLI maintenance helpers.
+- `vignette("durable-execution", package = "piknit")` — `pi_durable_start()`, DuckDB persistence, idempotent `requestId`s, `fork()`, and crash/reopen recovery.
+- `vignette("structured-and-batch", package = "piknit")` — `pi_type_*()` schemas, `pi_ask_structured()`, and resumable `pi_map()` batches.
 
 ## License
 

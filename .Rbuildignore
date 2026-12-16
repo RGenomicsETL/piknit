@@ -10,5 +10,6 @@
 ^docs$
 ^\.gitignore$
 ^\.pi$
+\.Rmd\.orig$
 ^inst/node/piknit-durable/node_modules$
 ^inst/node/piknit-durable/test$

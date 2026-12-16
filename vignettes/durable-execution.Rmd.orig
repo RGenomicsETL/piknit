@@ -1,0 +1,86 @@
+---
+title: "Durable Agents on DuckDB"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Durable Agents on DuckDB}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(piknit)
+options(piknit.model = "openai-codex/gpt-5.6-sol")
+```
+
+## Why durable execution
+
+Ephemeral agent turns start from zero on every render. If step 8 of a 10-step
+report fails, steps 1–7 pay for new model calls on the next run.
+
+`piknit`'s durable backend runs `@earendil-works/pi-durable` on top of
+`DucknngStorage` (plain DuckDB tables) served over `ducknng` NNG JSON-RPC:
+
+- **Idempotent turns**: every submission carries a deterministic `requestId`;
+  re-submitting after a crash or re-knit returns the stored answer without
+  calling the model again.
+- **Branching**: `fork()` creates a child conversation sharing the parent prefix.
+- **SQL-native state**: conversations, entries, submissions, tasks, and usage
+  live in standard DuckDB tables you can query directly from R.
+
+## Environment check
+
+```{r doctor}
+pi_durable_doctor()
+```
+
+## Starting a durable host and proving idempotency
+
+`pi_durable_start()` launches the local Node durable endpoint backed by a
+DuckDB file and connects R through `Rducknng`:
+
+```{r durable-live}
+db <- tempfile("piknit-vignette-", fileext = ".duckdb")
+host <- pi_durable_start(db = db, model = "openai-codex/gpt-5.6-sol")
+agent <- host$agent(document = "durable-execution.Rmd")
+
+# First call invokes the model; repeating the exact same chunk replays from DuckDB.
+r1 <- agent$ask("In one short sentence, what is idempotency?", label = "idempotency")
+r2 <- agent$ask("In one short sentence, what is idempotency?", label = "idempotency")
+r1
+identical(as.character(r1), as.character(r2))
+```
+
+## Inspecting transcripts, usage, and branching
+
+Transcript entries and token usage come back as plain R data frames:
+
+```{r durable-inspect}
+entries <- agent$entries()
+entries[, intersect(c("id", "conversationId", "kind"), names(entries)), drop = FALSE]
+
+agent$usage()
+
+parent_id <- agent$conversation_id
+agent$fork()
+c(parent = parent_id, fork = agent$conversation_id)
+```
+
+## Crash/reopen persistence in DuckDB
+
+Closing the host and reopening it on the same `.duckdb` file preserves every
+conversation, entry, and idempotency key:
+
+```{r durable-reopen}
+agent$close()
+pi_durable_stop(host)
+
+host2 <- pi_durable_start(db = db, model = "openai-codex/gpt-5.6-sol")
+agent2 <- host2$agent(document = "durable-execution.Rmd")
+r3 <- agent2$ask("In one short sentence, what is idempotency?", label = "idempotency")
+identical(as.character(r1), as.character(r3))
+
+agent2$close()
+pi_durable_stop(host2)
+unlink(c(db, paste0(db, ".wal")))
+```

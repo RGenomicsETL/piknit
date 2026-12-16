@@ -25,6 +25,10 @@ install_deps:
 test: install
 	R -e "tinytest::test_package('$(PKGNAME)', testdir = 'inst/tinytest')"
 
+# pre-compile live vignettes (*.Rmd.orig -> *.Rmd) with real Pi + DuckDB
+vignettes: install
+	Rscript -e 'for (f in Sys.glob("vignettes/*.Rmd.orig")) knitr::knit(f, output = sub("\\.orig$$", "", f))'
+
 # render README.Rmd (runs a LIVE pi agent + pish; needs pi on PATH and a model)
 rdm: install
 	R -e "rmarkdown::render('README.Rmd')" && rm -f README.html
