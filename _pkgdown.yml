@@ -15,6 +15,7 @@ reference:
     desc: Unified agent client, durable host lifecycle, structured schemas, batching, and R tools.
     contents:
       - pi_agent
+      - pi_chat
       - pi_durable_doctor
       - pi_durable_setup
       - pi_durable_start
@@ -23,6 +24,7 @@ reference:
       - pi_schema
       - pi_map
       - pi_tool
+      - pi_tool_from_fn
       - pi_extension
       - pi_extension_workspace
       - pi_image

@@ -212,3 +212,50 @@ p_res <- pi_extension_dispatch(ext_default, list(type = "tool", name = "r_add", 
 options(old_opt)
 expect_true(opt_called)
 expect_identical(p_res$text, "3")
+
+# pi_tool_from_fn() tests
+sample_fn <- function(x, scale = 2.5, verbose = FALSE, method = c("ols", "robust"), ...) {
+  method <- match.arg(method)
+  list(x = x, scale = scale, verbose = verbose, method = method)
+}
+auto_tool <- pi_tool_from_fn(sample_fn)
+expect_true(inherits(auto_tool, "pi_tool"))
+expect_identical(auto_tool$name, "sample_fn")
+expect_identical(auto_tool$params$required, list("x"))
+expect_identical(auto_tool$params$properties$scale$type, "number")
+expect_identical(auto_tool$params$properties$verbose$type, "boolean")
+expect_identical(auto_tool$params$properties$method$enum, list("ols", "robust"))
+
+# Package Rd extraction on piknit's own exported function
+rd_tool <- pi_tool_from_fn(piknit::pi_durable_request_id)
+expect_identical(rd_tool$name, "pi_durable_request_id")
+expect_true(nzchar(rd_tool$description))
+expect_true(all(c("document", "label", "prompt") %in% unlist(rd_tool$params$required)))
+
+# pi_chat() REPL test with injected read_line (no TTY)
+chat_log <- character(0)
+chat_agent <- pi_agent("durable", conversation_id = 1L, transport = function(method, params = list()) {
+  chat_log <<- c(chat_log, method)
+  if (method == "submit") return(list(conversationId = 1L, submissionId = 1L))
+  if (method == "wait") return(list(status = "completed", reply = "hi back"))
+  if (method == "rename") return(list(conversationId = 1L, name = params$name))
+  if (method == "compact") return(list(conversationId = 1L, taskId = 5L))
+  if (method == "sessions") return(list(items = list(list(conversationId = 1L, name = "demo")), `next` = NULL))
+  list()
+})
+inputs <- c("hello", "/rename demo", "/compact", "/resume demo", "/quit")
+idx <- 0L
+fake_read <- function(prompt) {
+  idx <<- idx + 1L
+  if (idx > length(inputs)) return(NA_character_)
+  inputs[[idx]]
+}
+out_lines <- utils::capture.output(
+  pi_chat(agent = chat_agent, read_line = fake_read, on_delta = function(d) cat(d))
+)
+expect_true(any(grepl("hi back", out_lines, fixed = TRUE)))
+expect_true(any(grepl("renamed to demo", out_lines, fixed = TRUE)))
+expect_true(any(grepl("Compaction scheduled", out_lines, fixed = TRUE)))
+expect_true(any(grepl("Resumed session 1", out_lines, fixed = TRUE)))
+expect_true(all(c("submit", "wait", "rename", "compact", "sessions") %in% chat_log))
+chat_agent$close()

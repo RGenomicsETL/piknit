@@ -662,3 +662,138 @@ pi_extension_workspace <- function(envir = new.env(parent = globalenv()),
   attr(ext, "plot_dir") <- plot_dir
   ext
 }
+
+.pi_rd_text <- function(node) {
+  if (is.character(node)) return(paste(node, collapse = ""))
+  if (is.list(node)) return(paste(vapply(node, .pi_rd_text, character(1L)), collapse = ""))
+  ""
+}
+
+.pi_rd_metadata <- function(fn_name, pkg) {
+  db <- tryCatch(tools::Rd_db(pkg), error = function(e) NULL)
+  if (is.null(db)) return(list(title = NULL, args = list()))
+  rd <- NULL
+  for (entry in db) {
+    for (el in entry) {
+      tag <- attr(el, "Rd_tag")
+      if (identical(tag, "\\alias") || identical(tag, "\\name")) {
+        if (identical(trimws(.pi_rd_text(el)), fn_name)) {
+          rd <- entry
+          break
+        }
+      }
+    }
+    if (!is.null(rd)) break
+  }
+  if (is.null(rd)) return(list(title = NULL, args = list()))
+  title <- NULL
+  arg_docs <- list()
+  for (el in rd) {
+    tag <- attr(el, "Rd_tag")
+    if (identical(tag, "\\title") && is.null(title)) {
+      title <- trimws(gsub("\\s+", " ", .pi_rd_text(el)))
+    }
+    if (identical(tag, "\\arguments")) {
+      for (item in el) {
+        if (identical(attr(item, "Rd_tag"), "\\item") && length(item) >= 2L) {
+          nm_str <- trimws(.pi_rd_text(item[[1L]]))
+          desc <- trimws(gsub("\\s+", " ", .pi_rd_text(item[[2L]])))
+          for (nm in trimws(strsplit(nm_str, ",", fixed = TRUE)[[1L]])) {
+            if (nzchar(nm)) arg_docs[[nm]] <- desc
+          }
+        }
+      }
+    }
+  }
+  list(title = title, args = arg_docs)
+}
+
+.pi_infer_param_schema <- function(default, missing_default, desc) {
+  desc_clean <- if (is.character(desc) && length(desc) == 1L && nzchar(desc)) desc else NULL
+  # Optional leading type hint in Rd description: "(numeric) ..."
+  if (!is.null(desc_clean)) {
+    m <- regexec("^\\((character|string|integer|numeric|double|logical|boolean|list)\\)\\s*", desc_clean, ignore.case = TRUE)
+    hit <- regmatches(desc_clean, m)[[1L]]
+    if (length(hit) >= 2L) {
+      hint <- tolower(hit[2L])
+      body <- trimws(substring(desc_clean, nchar(hit[1L]) + 1L))
+      body <- if (nzchar(body)) body else desc_clean
+      return(switch(hint,
+        character = , string = pi_type_string(body),
+        integer = pi_type_integer(body),
+        numeric = , double = pi_type_number(body),
+        logical = , boolean = pi_type_boolean(body),
+        list = pi_type_object(.description = body)
+      ))
+    }
+  }
+  if (!missing_default) {
+    val <- tryCatch(eval(default, envir = baseenv()), error = function(e) NULL)
+    if (is.character(val) && length(val) > 1L) return(pi_type_enum(val, description = desc_clean))
+    if (is.character(val) && length(val) == 1L) return(pi_type_string(desc_clean))
+    if (is.integer(val) && length(val) == 1L) return(pi_type_integer(desc_clean))
+    if (is.numeric(val) && length(val) == 1L) return(pi_type_number(desc_clean))
+    if (is.logical(val) && length(val) == 1L) return(pi_type_boolean(desc_clean))
+    if (is.numeric(val) && length(val) > 1L) return(pi_type_array(pi_type_number(), description = desc_clean))
+    if (is.logical(val) && length(val) > 1L) return(pi_type_array(pi_type_boolean(), description = desc_clean))
+  }
+  pi_type_string(desc_clean)
+}
+
+#' Build a `pi_tool` automatically from any R function
+#'
+#' Derives a [pi_tool()] and its [pi_type_object()] JSON Schema directly from
+#' an R function's `formals()`, default value types (including `match.arg()`
+#' character vectors as enums), and installed Rd documentation (when `fn`
+#' belongs to a package namespace).
+#'
+#' @param fn An R function (e.g. `stats::median` or a user-defined function).
+#' @param name Optional tool name. Defaults to the symbol name of `fn` with
+#'   package prefix stripped and dots replaced by underscores.
+#' @param description Optional tool description. Defaults to the Rd `\title`
+#'   when available, or `"Call R function <name>"`.
+#' @param replay Replay policy (`"safe"` or `"unsafe"`).
+#' @return A [pi_tool()] object ready for [pi_extension()] or
+#'   [pi_durable_start()].
+#' @export
+pi_tool_from_fn <- function(fn, name = NULL, description = NULL,
+                            replay = c("safe", "unsafe")) {
+  if (!is.function(fn)) stop("`fn` must be a function.", call. = FALSE)
+  replay <- match.arg(replay)
+  raw_expr <- paste(deparse(substitute(fn)), collapse = "")
+  orig_name <- sub("^.*::+", "", trimws(raw_expr))
+  if (is.null(name)) {
+    clean <- gsub("[^A-Za-z0-9_]+", "_", orig_name)
+    clean <- sub("^_+", "", sub("_+$", "", clean))
+    name <- if (nzchar(clean)) clean else "r_tool"
+  }
+  .pi_durable_string(name, "name")
+
+  rd_meta <- list(title = NULL, args = list())
+  fn_env <- environment(fn)
+  if (is.environment(fn_env) && isNamespace(fn_env)) {
+    pkg <- getNamespaceName(fn_env)
+    rd_meta <- .pi_rd_metadata(orig_name, pkg)
+  }
+
+  if (is.null(description)) {
+    description <- rd_meta$title %||% paste0("Call R function ", orig_name)
+  }
+  .pi_durable_string(description, "description")
+
+  fmls <- formals(fn)
+  props <- list()
+  required <- character(0)
+  for (arg_name in names(fmls)) {
+    if (identical(arg_name, "...")) next
+    is_missing <- identical(fmls[[arg_name]], quote(expr = ))
+    if (is_missing) required <- c(required, arg_name)
+    props[[arg_name]] <- .pi_infer_param_schema(
+      if (is_missing) NULL else fmls[[arg_name]],
+      is_missing,
+      rd_meta$args[[arg_name]]
+    )
+  }
+  params <- do.call(pi_type_object, c(props, list(.required = required)))
+  pi_tool(fn = fn, name = name, description = description, params = params, replay = replay)
+}
