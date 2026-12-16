@@ -15,6 +15,7 @@ pi_map(
   schema = NULL,
   document = "batch",
   label_prefix = "item",
+  concurrent = TRUE,
   ...
 )
 ```
@@ -41,9 +42,16 @@ pi_map(
 
   Prefix for item labels, followed by `-` and the item index.
 
+- concurrent:
+
+  When `TRUE` (default) and `agent` supports non-blocking
+  `submit()`/`wait()`, submit all prompts upfront before waiting for
+  results.
+
 - ...:
 
-  Arguments passed to `agent$ask()`, including an optional `model`.
+  Arguments passed to `agent$submit()` / `agent$ask()`, including an
+  optional `model`.
 
 ## Value
 

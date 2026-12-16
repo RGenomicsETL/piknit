@@ -54,6 +54,7 @@ settings fixed when resuming a batch, or use a different document or prefix.</p>
 <span>  schema <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  document <span class="op">=</span> <span class="st">"batch"</span>,</span>
 <span>  label_prefix <span class="op">=</span> <span class="st">"item"</span>,</span>
+<span>  concurrent <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -82,8 +83,14 @@ settings fixed when resuming a batch, or use a different document or prefix.</p>
 <dd><p>Prefix for item labels, followed by <code>-</code> and the item index.</p></dd>
 
 
+<dt id="arg-concurrent">concurrent<a class="anchor" aria-label="anchor" href="#arg-concurrent"></a></dt>
+<dd><p>When <code>TRUE</code> (default) and <code>agent</code> supports non-blocking
+<code>submit()</code>/<code>wait()</code>, submit all prompts upfront before waiting for results.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Arguments passed to <code>agent$ask()</code>, including an optional <code>model</code>.</p></dd>
+<dd><p>Arguments passed to <code>agent$submit()</code> / <code>agent$ask()</code>, including an
+optional <code>model</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
