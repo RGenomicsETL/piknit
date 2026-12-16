@@ -18,9 +18,9 @@ Every output below is **evaluated live** against `openai-codex/gpt-5.6-sol` when
 
 | Surface | What it does |
 | --- | --- |
-| `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
+| `pi_agent()`, `pi_chat()` | One agent object (`durable` or `cli`) for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `classify()`, `fork()`, `compact()`, `resume()`, and an interactive console REPL |
 | `pi_map()` | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
-| `pi_tool()`, `pi_extension()`, `pi_extension_workspace()` | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision |
+| `pi_tool()`, `pi_tool_from_fn()`, `pi_extension()`, `pi_extension_workspace()` | Turn any R function into a live tool, author Pi extensions (durable + `pi -e`), or attach a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision |
 | `pi_commands()`, `pi_skills()`, `pi_slash()` | List and invoke installed Pi slash commands, skills, and inspect active RPC state (`pi_state()`) |
 | `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
@@ -162,19 +162,16 @@ pi_durable_stop(vis_host)
 
 ![Dose-response plot rendered by R and visually inspected by Pi](man/figures/readme-vision.png)
 
-For custom R tools, pass `pi_tool()` or `pi_extension()` directly to `pi_durable_start()`:
+Wrap any R function into a live Pi tool automatically with `pi_tool_from_fn()` (deriving the JSON Schema from `formals()`, default types, and package Rd docs), or launch an interactive console REPL with `pi_chat(extensions = pi_extension_workspace())`:
 
 ```{r r-tools, eval = durable_ok}
-r_secret_formula <- pi_tool(
-  fn = function(x) as.numeric(x) * 42 + 7,
-  name = "r_secret_formula",
-  description = "Apply the secret R formula to a number x",
-  params = pi_type_object(x = pi_type_number("Input number"))
-)
+r_secret_formula <- function(x, scale = 42, offset = 7) {
+  as.numeric(x) * as.numeric(scale) + as.numeric(offset)
+}
 
 tool_host <- pi_durable_start(
   model = "openai-codex/gpt-5.6-sol",
-  tools = r_secret_formula
+  tools = pi_tool_from_fn(r_secret_formula, description = "Compute x * scale + offset in R")
 )
 tool_agent <- tool_host$agent(document = "README.Rmd")
 tool_agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")

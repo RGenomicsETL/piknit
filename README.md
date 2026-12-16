@@ -19,13 +19,13 @@ documents.**
 Every output below is **evaluated live** against
 `openai-codex/gpt-5.6-sol` when this README renders.
 
-| Surface                                           | What it does                                                                                                                                        |
-|---------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pi_agent(backend = c("durable", "cli"))`         | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
-| `pi_map()`                                        | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames                                                                |
-| `pi_tool()`, `pi_extension()`, `pi_extension_workspace()` | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision    |
-| `pi_commands()`, `pi_skills()`, `pi_slash()`      | List and invoke installed Pi slash commands, skills, and inspect active RPC state (`pi_state()`)                                                    |
-| `{pi}` & `{pish}`                                 | Literate knitr engines for R Markdown and Quarto                                                                                                    |
+| Surface                                                                        | What it does                                                                                                                                                                                                         |
+|--------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pi_agent()`, `pi_chat()`                                                      | One agent object (`durable` or `cli`) for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `classify()`, `fork()`, `compact()`, `resume()`, and an interactive console REPL |
+| `pi_map()`                                                                     | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames                                                                                                                                 |
+| `pi_tool()`, `pi_tool_from_fn()`, `pi_extension()`, `pi_extension_workspace()` | Turn any R function into a live tool, author Pi extensions (durable + `pi -e`), or attach a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision                                           |
+| `pi_commands()`, `pi_skills()`, `pi_slash()`                                   | List and invoke installed Pi slash commands, skills, and inspect active RPC state (`pi_state()`)                                                                                                                     |
+| `{pi}` & `{pish}`                                                              | Literate knitr engines for R Markdown and Quarto                                                                                                                                                                     |
 
 ## Install & setup
 
@@ -81,7 +81,7 @@ Pass `on_delta` to stream text deltas as they arrive:
 
 ``` r
 agent$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> stored.
+#> stored
 agent$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
 
@@ -92,10 +92,10 @@ reply <- agent$ask(
 )
 list(reply = as.character(reply), live_chunks = chunks)
 #> $reply
-#> [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or restarts."
+#> [1] "A durable agent turn persists its state and results so work can resume reliably after interruptions."
 #> 
 #> $live_chunks
-#> [1] 2
+#> [1] 3
 ```
 
 ### Structured output (`schema =`)
@@ -192,7 +192,8 @@ vis_agent$ask(paste(
   "Look at the rendered plot image and report in two sentences: (1) R-squared and slope,",
   "(2) the visual anomaly and which sample_id causes it."
 ))
-#> The model has R² = 0.4558 and a dose slope of 2.5297. The plot shows one extreme high-response outlier, caused by sample_id S25.
+#> The model has R² = 0.4558 and a slope of 2.5297.  
+#> The plot shows one extreme high-response outlier, caused by sample_id S25.
 
 vis_agent$ask(paste(
   "Refit the OLS model excluding that outlier in r_eval and report the new R-squared and slope in one sentence."
@@ -210,20 +211,19 @@ alt="Dose-response plot rendered by R and visually inspected by Pi" />
 visually inspected by Pi</figcaption>
 </figure>
 
-For custom R tools, pass `pi_tool()` or `pi_extension()` directly to
-`pi_durable_start()`:
+Wrap any R function into a live Pi tool automatically with
+`pi_tool_from_fn()` (deriving the JSON Schema from `formals()`, default
+types, and package Rd docs), or launch an interactive console REPL with
+`pi_chat(extensions = pi_extension_workspace())`:
 
 ``` r
-r_secret_formula <- pi_tool(
-  fn = function(x) as.numeric(x) * 42 + 7,
-  name = "r_secret_formula",
-  description = "Apply the secret R formula to a number x",
-  params = pi_type_object(x = pi_type_number("Input number"))
-)
+r_secret_formula <- function(x, scale = 42, offset = 7) {
+  as.numeric(x) * as.numeric(scale) + as.numeric(offset)
+}
 
 tool_host <- pi_durable_start(
   model = "openai-codex/gpt-5.6-sol",
-  tools = r_secret_formula
+  tools = pi_tool_from_fn(r_secret_formula, description = "Compute x * scale + offset in R")
 )
 tool_agent <- tool_host$agent(document = "README.Rmd")
 tool_agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")
@@ -243,9 +243,8 @@ blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming combines code and explanatory prose into a
-> human-readable document that can generate both executable software and
-> documentation.
+> Literate programming combines code with human-readable explanation in
+> a document organized for understanding.
 
 `{pish}` runs fail-loud shell checks during document rendering and
 automatically fences valid JSON stdout:
@@ -261,8 +260,8 @@ pi auth check --provider openai-codex --json --no-refresh
 ## Vignettes
 
 - `vignette("r-extensions-and-vision", package = "piknit")` —
-  `pi_extension_workspace()`, `pi_image()`, context offloading, closed-loop
-  vision diagnostics, and authoring `pi -e` extensions in R.
+  `pi_extension_workspace()`, `pi_image()`, context offloading,
+  closed-loop vision diagnostics, and authoring `pi -e` extensions in R.
 - `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`,
   `pi_agent(backend = "cli")`, `files =`, and CLI maintenance helpers
   (`pi_models()`, `pi_install()`, `pi_update()`).
