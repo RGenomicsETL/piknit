@@ -36,9 +36,9 @@ For \code{backend = "cli"}, a \code{pi_cli_agent} (also \code{pi_rpc_agent}) lis
 }
 \description{
 Unified entry point for both backends (\code{backend = "durable"} or \code{"cli"}).
-Both expose the same \code{ask(prompt, schema = NULL, on_delta = NULL, ...)} verb:
-streaming (\code{on_delta}), structured extraction (\code{schema}), and file
-attachments (\code{files}) are parameters rather than separate verbs.
+Both expose \code{ask(prompt, schema = NULL, on_delta = NULL, ...)} and
+\code{slash(command, args = NULL, ...)} with streaming (\code{on_delta}), structured
+output (\code{schema}), and file attachments (\code{files}) as parameters.
 }
 \examples{
 \dontrun{

@@ -29,9 +29,10 @@ reference:
       - pi_session
       - pi_reply
       - register_engines
-  - title: Pi CLI maintenance
-    desc: Thin wrappers for installing extensions/skills, updating Pi, listing models, and checking auth.
+  - title: Pi CLI & slash commands
+    desc: Slash command discovery and invocation, active state, and CLI maintenance wrappers.
     contents:
+      - pi_slash
       - pi_cli
   - title: Low-level & compatibility helpers
     desc: Direct RPC streaming, transport/worker plumbing, and utilities.

@@ -61,6 +61,8 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
     jsonlite::toJSON(list(type = "prompt", message = prompt), auto_unbox = TRUE), "\n"))
 
   text <- character(0)
+  notices <- character(0)
+  handled <- FALSE
   deadline <- Sys.time() + timeout
   repeat {
     if (Sys.time() > deadline) break
@@ -76,6 +78,20 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
       ev <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
       if (is.null(ev)) next
       if (!is.null(on_event)) on_event(ev)
+      if (identical(ev$type, "extension_ui_request") && identical(ev$method, "notify") &&
+          is.character(ev$message) && length(ev$message) == 1L) {
+        notices <- c(notices, ev$message)
+      }
+      if (identical(ev$type, "response") && identical(ev$command, "prompt")) {
+        if (isFALSE(ev$success)) {
+          stop(ev$error %||% "pi rpc prompt failed", call. = FALSE)
+        }
+        if (identical(ev$data$disposition, "handled")) {
+          handled <- TRUE
+          done <- TRUE
+          break
+        }
+      }
       if (identical(ev$type, "message_update") &&
           identical(ev$assistantMessageEvent$type, "text_delta")) {
         d <- ev$assistantMessageEvent$delta
@@ -92,6 +108,8 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
     if (done) break
   }
   if (proc$is_alive()) proc$kill()
-  full <- paste(text, collapse = "")
-  new_pi_reply(strsplit(full, "\n", fixed = TRUE)[[1]], prompt = prompt, model = model)
+  full <- if (handled && length(text) == 0L) paste(notices, collapse = "\n") else paste(text, collapse = "")
+  if (handled && length(text) == 0L && nzchar(full) && !is.null(on_delta)) on_delta(full)
+  new_pi_reply(if (nzchar(full)) strsplit(full, "\n", fixed = TRUE)[[1]] else character(0),
+               prompt = prompt, model = model)
 }

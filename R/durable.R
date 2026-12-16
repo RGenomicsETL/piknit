@@ -97,9 +97,9 @@ pi_durable_transport <- function(url) {
 #' Open a Pi agent client
 #'
 #' Unified entry point for both backends (`backend = "durable"` or `"cli"`).
-#' Both expose the same `ask(prompt, schema = NULL, on_delta = NULL, ...)` verb:
-#' streaming (`on_delta`), structured extraction (`schema`), and file
-#' attachments (`files`) are parameters rather than separate verbs.
+#' Both expose `ask(prompt, schema = NULL, on_delta = NULL, ...)` and
+#' `slash(command, args = NULL, ...)` with streaming (`on_delta`), structured
+#' output (`schema`), and file attachments (`files`) as parameters.
 #'
 #' @param backend Either `"durable"` (default) or `"cli"` (`"rpc"` is accepted
 #'   as an alias for `"cli"`).
@@ -150,6 +150,11 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
     ask = ask,
     stream = function(prompt, on_delta = function(text) cat(text), ...) {
       ask(prompt, on_delta = on_delta, ...)
+    },
+    slash = function(command, args = NULL, on_delta = NULL, ...) {
+      msg <- .pi_format_slash(command, args)
+      call_args <- utils::modifyList(defaults, c(list(prompt = msg, on_delta = on_delta), list(...)))
+      do.call(pi_stream, call_args)
     },
     close = function() invisible(NULL)
   ), class = c("pi_cli_agent", "pi_rpc_agent"))
@@ -299,6 +304,9 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
   }
   agent$stream <- function(prompt, on_delta = NULL, ...) {
     agent$ask(prompt, on_delta = on_delta, ...)
+  }
+  agent$slash <- function(command, args = NULL, on_delta = NULL, ...) {
+    agent$ask(.pi_format_slash(command, args), on_delta = on_delta, ...)
   }
   agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {
     .pi_durable_string(name, "name")
