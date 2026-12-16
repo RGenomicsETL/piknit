@@ -1,6 +1,7 @@
+import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import { defineSignal, type SignalToken, type ToolRegistration } from "@earendil-works/pi-durable";
-import { lit, obj, str, union, unknown, unsafe, type Schema } from "@earendil-works/pi-schema";
+import { arr, bool, int, lit, num, obj, opt, str, union, unknown, unsafe, type Schema } from "@earendil-works/pi-schema";
 
 export type RToolResult = { ok: true; value: JsonValue } | { ok: false; error: string };
 export type ParkedRToolJob = {
@@ -11,6 +12,87 @@ export type ParkedRToolJob = {
 	args: JsonValue;
 	replay: "safe" | "unsafe";
 };
+
+/** Converts plain JSON Schema (as emitted by R's `pi_type_*()`) into a pi-schema Schema. */
+export function jsonSchemaToPiSchema(raw: unknown): Schema {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return obj({}, { open: true });
+	}
+	const s = raw as Record<string, unknown>;
+	const desc = typeof s.description === "string" ? s.description : undefined;
+	if (Array.isArray(s.enum) && s.enum.length > 0) {
+		const members = s.enum.map((v) => lit(v as string | number | boolean));
+		return members.length === 1 ? members[0]! : union(members as [Schema, Schema, ...Schema[]], desc ? { description: desc } : undefined);
+	}
+	switch (s.type) {
+		case "string": return str(desc ? { description: desc } : undefined);
+		case "number": return num(desc ? { description: desc } : undefined);
+		case "integer": return int(desc ? { description: desc } : undefined);
+		case "boolean": return bool(desc ? { description: desc } : undefined);
+		case "array": return arr(s.items ? jsonSchemaToPiSchema(s.items) : unknown(), desc ? { description: desc } : undefined);
+		case "object": {
+			const props = (s.properties && typeof s.properties === "object" && !Array.isArray(s.properties))
+				? (s.properties as Record<string, unknown>) : {};
+			const reqSet = new Set(Array.isArray(s.required) ? s.required.map(String) : Object.keys(props));
+			const fields: Record<string, Schema | ReturnType<typeof opt>> = {};
+			for (const [k, v] of Object.entries(props)) {
+				const child = jsonSchemaToPiSchema(v);
+				fields[k] = reqSet.has(k) ? child : opt(child);
+			}
+			const open = s.additionalProperties !== false && Object.keys(fields).length === 0;
+			return obj(fields as never, { ...(desc ? { description: desc } : {}), ...(open ? { open: true } : {}) });
+		}
+		default:
+			return obj({}, { open: true });
+	}
+}
+
+/** Lightweight queue of parked R tool calls waiting for host-side execution. */
+export class ParkedJobQueue {
+	private readonly jobs = new Map<string, ParkedRToolJob>();
+	private readonly waiters = new Set<() => void>();
+
+	push(job: ParkedRToolJob): void {
+		this.jobs.set(job.callKey, job);
+		for (const wake of this.waiters) wake();
+	}
+
+	consume(callKey: string): void {
+		this.jobs.delete(callKey);
+	}
+
+	peek(conversationId: number): ParkedRToolJob | undefined {
+		for (const job of this.jobs.values()) {
+			if (job.conversationId === conversationId) return job;
+		}
+		return undefined;
+	}
+
+	waitFor(conversationId: number, context: Context): Promise<ParkedRToolJob> {
+		const existing = this.peek(conversationId);
+		if (existing) return Promise.resolve(existing);
+		return new Promise<ParkedRToolJob>((resolve, reject) => {
+			const onAbort = () => {
+				this.waiters.delete(check);
+				reject(context.abortSignal?.reason ?? new Error("aborted"));
+			};
+			const check = () => {
+				const found = this.peek(conversationId);
+				if (found) {
+					this.waiters.delete(check);
+					context.abortSignal?.removeEventListener("abort", onAbort);
+					resolve(found);
+				}
+			};
+			if (context.abortSignal?.aborted) {
+				reject(context.abortSignal.reason ?? new Error("aborted"));
+				return;
+			}
+			context.abortSignal?.addEventListener("abort", onAbort, { once: true });
+			this.waiters.add(check);
+		});
+	}
+}
 
 export const R_TOOL_RESULT_SIGNAL: SignalToken<RToolResult> = defineSignal({
 	name: "piknit.r-tool-result", version: 1,

@@ -161,12 +161,13 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
 
 .pi_durable_agent <- function(url = getOption("piknit.durable.url"), transport = NULL,
                               conversation_id = NULL, document = "console",
-                              label = "ask", model = NULL, ...) {
+                              label = "ask", model = NULL, tools = NULL, ...) {
   if (is.null(transport)) transport <- pi_durable_transport(url)
   if (!is.function(transport)) stop("`transport` must be a function.", call. = FALSE)
   .pi_durable_string(document, "document")
   .pi_durable_string(label, "label")
   if (!is.null(model)) .pi_durable_string(model, "model")
+  tool_registry <- if (is.null(tools)) NULL else pi_tool_registry(tools)
   defaults <- list(...)
   agent <- new.env(parent = emptyenv())
   class(agent) <- "pi_durable_agent"
@@ -206,11 +207,22 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     lines <- if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1L]] else ""
     new_pi_reply(lines, prompt = prompt, model = out$model %||% model)
   }
+  wait_turn <- function() {
+    repeat {
+      out <- request("wait", list(conversationId = agent$conversation_id,
+                                  submissionId = agent$submission_id))
+      if (!identical(out$status, "tool_call")) return(out)
+      if (is.null(tool_registry)) {
+        stop("Model invoked R tool '", out$job$name,
+             "' but no `tools` were registered on this agent.", call. = FALSE)
+      }
+      res <- pi_tool_dispatch(tool_registry, out$job)
+      pi_tool_reply(agent, out$job, res)
+    }
+  }
   agent$ask <- function(prompt, request_id = NULL, ...) {
     turn_model <- submit(prompt, request_id, ...)
-    out <- request("wait", list(conversationId = agent$conversation_id,
-                                submissionId = agent$submission_id))
-    reply(out, prompt, turn_model)
+    reply(wait_turn(), prompt, turn_model)
   }
   agent$stream <- function(prompt, on_delta = NULL, ...) {
     if (is.null(on_delta)) return(agent$ask(prompt, ...))

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // Serve a durable Pi host over ducknng until SIGINT/SIGTERM.
 // Prints {"url":"...","pid":...} on stdout once the endpoint is listening.
+import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import type { Message } from "@earendil-works/pi-ai";
 import { createModels, type Provider } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
 import { openDurableEndpoint, type DurableEndpointOptions } from "./host/ducknng-endpoint.ts";
 import { createPiAuth } from "./host/pi-auth.ts";
+import { createParkedRTool, jsonSchemaToPiSchema, ParkedJobQueue, R_TOOL_RESULT_SIGNAL } from "./host/r-tools.ts";
 
 const usage = `Usage: node src/cli.ts [--db <path>] [--listen <url>] [--locator <path>]
-                      [--model <provider/id>] [--extension <path>] [--faux]`;
+                      [--model <provider/id>] [--extension <path>] [--tools-json <path>] [--faux]`;
 
 function parseModel(value: string | undefined) {
 	if (value === undefined) return undefined;
@@ -54,6 +56,7 @@ async function main() {
 			locator: { type: "string" },
 			model: { type: "string" },
 			extension: { type: "string" },
+			"tools-json": { type: "string" },
 			faux: { type: "boolean", default: false },
 			help: { type: "boolean", short: "h", default: false },
 		},
@@ -70,6 +73,26 @@ async function main() {
 		locator: values.locator,
 		extensionPath: values.extension,
 	};
+	if (values["tools-json"]) {
+		const rawTools = JSON.parse(await readFile(values["tools-json"], "utf8")) as Array<{
+			name: string;
+			description: string;
+			params?: unknown;
+			replay?: "safe" | "unsafe";
+		}>;
+		const parkedJobs = new ParkedJobQueue();
+		options.tools = rawTools.map((spec) =>
+			createParkedRTool({
+				name: spec.name,
+				description: spec.description,
+				parameters: jsonSchemaToPiSchema(spec.params),
+				replay: spec.replay === "unsafe" ? "unsafe" : "safe",
+				onJob: (job) => parkedJobs.push(job),
+			}).tool,
+		);
+		options.signals = [R_TOOL_RESULT_SIGNAL];
+		options.parkedJobs = parkedJobs;
+	}
 	if (values.faux) {
 		options.provider = faux(model);
 	} else {

@@ -8,6 +8,7 @@ import {
 	type SubmissionId, type TaskId, type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { DucknngStorage, type DucknngStorageOptions } from "../storage/ducknng-storage.ts";
+import type { ParkedJobQueue } from "./r-tools.ts";
 
 export type DurableHostOptions = {
 	path?: string;
@@ -20,6 +21,8 @@ export type DurableHostOptions = {
 	registry?: Registry;
 	/** Signal definitions used by installed tasks. name identifies the signal kind. */
 	signals?: readonly SignalToken<unknown>[];
+	/** Optional queue of parked R tool jobs yielded by wait() for host-side execution. */
+	parkedJobs?: ParkedJobQueue;
 	harnessOptions?: Omit<HarnessOptions, "models" | "registry" | "readOnly">;
 };
 
@@ -144,6 +147,42 @@ export class DurableHost {
 			const conversation = await this.conversation(params.conversationId ?? stored?.conversationId);
 			const latest = stored ?? (await this.storage.scanSubmissions({ conversationId: conversation.id, order: "descending" }, 1, undefined, context)).items[0];
 			const submission = latest ? await this.harness.submission(latest.id, context) : undefined;
+			const parkedJobs = this.options.parkedJobs;
+			if (parkedJobs && submission) {
+				const existingJob = parkedJobs.peek(conversation.id);
+				if (existingJob) {
+					return {
+						conversationId: conversation.id,
+						submissionId: latest?.id,
+						status: "tool_call" as const,
+						job: existingJob,
+					};
+				}
+				const race = await Promise.race([
+					submission.wait(context).then((settled) => ({ kind: "settled" as const, settled })),
+					parkedJobs.waitFor(conversation.id, context).then((job) => ({ kind: "tool_call" as const, job })),
+				]);
+				if (race.kind === "tool_call") {
+					return {
+						conversationId: conversation.id,
+						submissionId: latest?.id,
+						status: "tool_call" as const,
+						job: race.job,
+					};
+				}
+				const settled = race.settled;
+				const answerEntryId = settled.answer;
+				const answer = answerEntryId === undefined ? undefined : await this.storage.entry(conversation.id, answerEntryId, context);
+				return {
+					conversationId: conversation.id,
+					submissionId: settled.id,
+					status: settled.status,
+					reply: replyText(answer?.entry),
+					answerEntryId,
+					submission: settled,
+					usage: await this.harness.snapshot(UsageDoc, conversation.id, context),
+				};
+			}
 			const settled = submission ? await submission.wait(context) : undefined;
 			if (!submission) await conversation.waitForIdle(context);
 			const answerEntryId = settled?.answer;
@@ -217,6 +256,7 @@ export class DurableHost {
 		const taskId = match?.taskId ?? requestedTaskId!;
 		const key = match?.key ?? params.key ?? params.name;
 		const result = await this.harness.signal(taskId, token, key, params.payload, BACKGROUND_CONTEXT);
+		this.options.parkedJobs?.consume(key);
 		return { taskId, result };
 	}
 

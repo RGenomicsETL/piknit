@@ -97,18 +97,25 @@ pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "opena
 pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 ```
 
-### R functions as agent tools (`pi_tool`)
+### R functions as live agent tools (`pi_tool`)
 
-```{r r-tools}
-r_mean <- pi_tool(
-  fn = function(x) mean(as.numeric(x), na.rm = TRUE),
-  name = "r_mean",
-  description = "Compute the arithmetic mean of a numeric vector",
-  params = pi_type_object(x = pi_type_array(pi_type_number()))
+Pass `pi_tool()` objects directly to `pi_durable_start(tools = ...)`. Like
+`pi-claude-code` in reverse, Pi exposes them as proxy tools and bounces every
+model tool call straight back to your live R session:
+
+```{r r-tools, eval = pi_ok && requireNamespace("Rducknng", quietly = TRUE)}
+r_secret_formula <- pi_tool(
+  fn = function(x) as.numeric(x) * 42 + 7,
+  name = "r_secret_formula",
+  description = "Apply the secret R formula to a number x",
+  params = pi_type_object(x = pi_type_number("Input number"))
 )
 
-registry <- pi_tool_registry(r_mean)
-pi_tool_dispatch(registry, list(name = "r_mean", args = list(x = c(10, 20, 30))))
+host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", tools = r_secret_formula)
+agent <- host$agent(document = "README.Rmd")
+agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")
+agent$close()
+pi_durable_stop(host)
 ```
 
 ## Vignettes

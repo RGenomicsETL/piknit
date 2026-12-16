@@ -11,6 +11,7 @@ pi_durable_start(
   extension_path = NULL,
   dir = NULL,
   timeout = 15,
+  tools = NULL,
   extra_args = character()
 )
 }
@@ -27,6 +28,10 @@ pi_durable_start(
 \item{dir}{Host directory; see \code{\link[=pi_durable_doctor]{pi_durable_doctor()}}.}
 
 \item{timeout}{Seconds to wait for the host to listen.}
+
+\item{tools}{Optional \code{pi_tool} or list of \code{pi_tool} objects from
+\code{\link[=pi_tool]{pi_tool()}}. Registered as proxy tools on the host so model tool calls
+bounce back and execute directly in your live R session.}
 
 \item{extra_args}{Further command-line arguments for the host, e.g.
 \code{"--faux"} for an offline echo model.}

@@ -55,7 +55,7 @@ export async function streamDurableTurn(
 	try {
 		const submitted = await host.submit({ ...submit, conversationId });
 		const settled = await host.wait({ conversationId, submissionId: submitted.submissionId, timeoutMs });
-		live.flush(settled.reply);
+		live.flush(settled.reply ?? "");
 		return settled;
 	} finally {
 		live.detach();
