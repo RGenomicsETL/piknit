@@ -1,89 +1,119 @@
-# Literate Agent Engines: pi and pish
+# Literate Programming with Pi
 
-## Rendering as an integration test
+## Documents as integration tests
 
-`piknit` registers two `knitr` engines on load:
+When documentation executes live, stale claims fail the build. `piknit`
+registers two `knitr` engines on load:
 
-- **`{pish}`** runs a shell command *fail-loud*: any non-zero exit stops
-  the render immediately, and valid JSON stdout is automatically
-  syntax-highlighted as `json`.
-- **`{pi}`** treats the chunk body as a prompt, runs a live Pi agent
-  turn at render time, prints the exact command executed, and weaves the
-  reply in as a blockquote.
+- **`{pi}`** sends the chunk body to Pi, prints the exact command
+  executed, fails the render on any non-zero exit, and weaves the reply
+  in as a blockquote.
+- **`{pish}`** runs a shell command fail-loud and syntax-highlights JSON
+  stdout automatically.
 
-## Fail-loud shell chunks with `{pish}`
-
-Plain command output:
-
-``` sh
-uname -s
-```
-
-    Linux
-
-JSON output is detected and fenced as `json`:
+## Fail-loud shell checks (`{pish}`)
 
 ``` sh
 pi auth check --provider openai-codex --json --no-refresh
 ```
 
-## Live agent chunks with `{pi}`
+``` json
+{"status":"ready","provider":"openai-codex","authType":"oauth"}
+```
 
-When `pi` is available on `PATH`, a `{pi}` chunk runs live during
-knitting:
+## Live agent chunks (`{pi}`)
 
 ``` sh
 'pi' --model 'openai-codex/gpt-5.6-sol' --no-session -p \
   "$(printf %s \
-    'In one sentence, why should documentation be executed ' \
-    'during CI?')"
+    'In one sentence, why does executing documentation during ' \
+    'builds prevent drift?')"
 ```
 
-> *(pi not on PATH – not run in this environment)*
+> Executing documentation during builds catches examples that no longer
+> match the software’s actual behavior.
 
-### Controlling extensions and sessions
+## Scripting API
 
-Chunk options map directly onto
-[`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
-flags:
+The knitr engines are thin wrappers around three R functions:
 
-- `model` / `provider` / `thinking`: select model and reasoning budget
-- `extension` and `no_extensions = TRUE`: isolate explicit CLI
-  extensions
-- `session`: share conversation memory across chunks via `--session-id`
-- `dir`: set the project root that scopes Pi’s file tools
-
-## Scripting API: `pi_run()`, `pi_stream()`, and `pi_session()`
-
-The engines are thin wrappers around three R functions:
+### One-shot turns (`pi_run`)
 
 ``` r
 
-# One ephemeral turn returning a classed pi_reply
-reply <- pi_run("Name two benefits of reproducible builds in one short sentence.")
-reply
-attr(reply, "model")
+pi_run("Name two advantages of DuckDB for local analytics in one short sentence.")
+#> DuckDB offers fast in-process analytics and direct querying of formats like Parquet.
 ```
 
-Multi-turn memory across calls with
-[`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md):
+### Passing files and images (`files = ...`)
+
+Pi’s built-in `read` tool and `@file` syntax handle images and files
+natively — `piknit` validates paths and forwards them as `@<path>`
+arguments:
+
+``` r
+
+logo <- system.file("help", "figures", "logo.png", package = "piknit")
+if (!nzchar(logo)) logo <- "../man/figures/logo.png"
+pi_run(
+  "Describe this R package hex sticker in one concise sentence.",
+  files = logo
+)
+#> A hexagonal “piknit” sticker features colorful knitted blocks crossed by needles and yarn on a subtle grid background.
+```
+
+### Streaming over RPC (`pi_stream`)
+
+``` r
+
+deltas <- 0L
+reply <- pi_stream(
+  "In five words, define reproducible research.",
+  on_delta = function(chunk) deltas <<- deltas + 1L
+)
+deltas
+#> [1] 6
+reply
+#> Research others can independently reproduce.
+```
+
+### Multi-turn memory (`pi_session`)
 
 ``` r
 
 s <- pi_session()
-s$ask("Remember the token ALPHA-42. Reply only: stored.")
-s$ask("What token did I just ask you to remember? Reply with the token only.")
+s$ask("Remember the sample ID SAMPLE-77. Reply with only: stored.")
+#> Warning: No project session found with id 'piknit-1797454726-529702'; creating a new session with that id.
+#> stored.
+s$ask("What sample ID did I ask you to remember? Reply with the ID only.")
+#> SAMPLE-77
 ```
 
-## Choosing between CLI and durable backends
+## CLI maintenance from R
 
-- Use **`pi_agent(backend = "durable")`** (see
-  [`vignette("durable-backend")`](https://sounkou-bioinfo.github.io/piknit/articles/durable-backend.md))
-  when you want idempotent chunk caching (`requestId`), crash/resume,
-  parked R tools, and DuckDB-queryable transcripts.
-- Use **`{pi}` /
-  [`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
-  /
-  [`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md)**
-  when a chunk needs existing `pi` CLI extensions (`-e`, `settings.json`
-  packages), which `@earendil-works/pi-durable` does not load directly.
+Mundane Pi maintenance stays one call away via
+[`pi_cli()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md)
+and its helpers
+([`pi_list()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+[`pi_models()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+[`pi_install()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+[`pi_update()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
+[`pi_auth_check()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md)):
+
+``` r
+
+pi_auth_check(provider = "openai-codex")
+#> $status
+#> [1] "ready"
+#> 
+#> $provider
+#> [1] "openai-codex"
+#> 
+#> $authType
+#> [1] "oauth"
+head(pi_models("gpt-5.6"), 4)
+#> [1] "provider      model          context  max-out  thinking  images"
+#> [2] "openai        gpt-5.6-cyber  400K     128K     yes       yes   "
+#> [3] "openai        gpt-5.6-luna   272K     128K     yes       yes   "
+#> [4] "openai        gpt-5.6-sol    272K     128K     yes       yes   "
+```

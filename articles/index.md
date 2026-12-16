@@ -2,7 +2,9 @@
 
 ### Guides
 
-- [Literate Agent Engines: pi and
-  pish](https://sounkou-bioinfo.github.io/piknit/articles/literate-engines.md):
-- [Durable Knitting with DuckDB and
-  pi-durable](https://sounkou-bioinfo.github.io/piknit/articles/durable-backend.md):
+- [Literate Programming with
+  Pi](https://sounkou-bioinfo.github.io/piknit/articles/literate-engines.md):
+- [Durable Agents on
+  DuckDB](https://sounkou-bioinfo.github.io/piknit/articles/durable-execution.md):
+- [Structured Extraction and Resumable
+  Batches](https://sounkou-bioinfo.github.io/piknit/articles/structured-and-batch.md):

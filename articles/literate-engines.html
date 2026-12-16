@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Literate Agent Engines: pi and pish • piknit</title>
+<title>Literate Programming with Pi • piknit</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Literate Agent Engines: pi and pish">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Literate Programming with Pi">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -49,7 +49,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.png" class="logo" alt=""><h1>Literate Agent Engines: pi and pish</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Literate Programming with Pi</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/sounkou-bioinfo/piknit/blob/main/vignettes/literate-engines.Rmd" class="external-link"><code>vignettes/literate-engines.Rmd</code></a></small>
@@ -59,94 +59,113 @@
     
     
 <div class="section level2">
-<h2 id="rendering-as-an-integration-test">Rendering as an integration test<a class="anchor" aria-label="anchor" href="#rendering-as-an-integration-test"></a>
+<h2 id="documents-as-integration-tests">Documents as integration tests<a class="anchor" aria-label="anchor" href="#documents-as-integration-tests"></a>
 </h2>
-<p><code>piknit</code> registers two <code>knitr</code> engines on
+<p>When documentation executes live, stale claims fail the build.
+<code>piknit</code> registers two <code>knitr</code> engines on
 load:</p>
 <ul>
 <li>
-<strong><code>{pish}</code></strong> runs a shell command
-<em>fail-loud</em>: any non-zero exit stops the render immediately, and
-valid JSON stdout is automatically syntax-highlighted as
-<code>json</code>.</li>
+<strong><code>{pi}</code></strong> sends the chunk body to Pi,
+prints the exact command executed, fails the render on any non-zero
+exit, and weaves the reply in as a blockquote.</li>
 <li>
-<strong><code>{pi}</code></strong> treats the chunk body as a
-prompt, runs a live Pi agent turn at render time, prints the exact
-command executed, and weaves the reply in as a blockquote.</li>
+<strong><code>{pish}</code></strong> runs a shell command fail-loud
+and syntax-highlights JSON stdout automatically.</li>
 </ul>
 </div>
 <div class="section level2">
-<h2 id="fail-loud-shell-chunks-with-pish">Fail-loud shell chunks with <code>{pish}</code><a class="anchor" aria-label="anchor" href="#fail-loud-shell-chunks-with-pish"></a>
+<h2 id="fail-loud-shell-checks-pish">Fail-loud shell checks (<code>{pish}</code>)<a class="anchor" aria-label="anchor" href="#fail-loud-shell-checks-pish"></a>
 </h2>
-<p>Plain command output:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">uname</span> <span class="at">-s</span></span></code></pre></div>
-<pre><code><span><span class="va">Linux</span></span></code></pre>
-<p>JSON output is detected and fenced as <code>json</code>:</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">pi</span> auth check <span class="at">--provider</span> openai-codex <span class="at">--json</span> <span class="at">--no-refresh</span></span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"status"</span><span class="fu">:</span><span class="st">"ready"</span><span class="fu">,</span><span class="dt">"provider"</span><span class="fu">:</span><span class="st">"openai-codex"</span><span class="fu">,</span><span class="dt">"authType"</span><span class="fu">:</span><span class="st">"oauth"</span><span class="fu">}</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="live-agent-chunks-with-pi">Live agent chunks with <code>{pi}</code><a class="anchor" aria-label="anchor" href="#live-agent-chunks-with-pi"></a>
+<h2 id="live-agent-chunks-pi">Live agent chunks (<code>{pi}</code>)<a class="anchor" aria-label="anchor" href="#live-agent-chunks-pi"></a>
 </h2>
-<p>When <code>pi</code> is available on <code>PATH</code>, a
-<code>{pi}</code> chunk runs live during knitting:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="st">"</span><span class="va">$(</span><span class="bu">printf</span> %s <span class="dt">\</span></span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>    <span class="st">'In one sentence, why should documentation be executed '</span> <span class="dt">\</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>    <span class="st">'during CI?'</span><span class="va">)</span><span class="st">"</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="st">"</span><span class="va">$(</span><span class="bu">printf</span> %s <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>    <span class="st">'In one sentence, why does executing documentation during '</span> <span class="dt">\</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>    <span class="st">'builds prevent drift?'</span><span class="va">)</span><span class="st">"</span></span></code></pre></div>
 <blockquote>
-<p><em>(pi not on PATH – not run in this environment)</em></p>
+<p>Executing documentation during builds catches examples that no longer
+match the software’s actual behavior.</p>
 </blockquote>
+</div>
+<div class="section level2">
+<h2 id="scripting-api">Scripting API<a class="anchor" aria-label="anchor" href="#scripting-api"></a>
+</h2>
+<p>The knitr engines are thin wrappers around three R functions:</p>
 <div class="section level3">
-<h3 id="controlling-extensions-and-sessions">Controlling extensions and sessions<a class="anchor" aria-label="anchor" href="#controlling-extensions-and-sessions"></a>
+<h3 id="one-shot-turns-pi_run">One-shot turns (<code>pi_run</code>)<a class="anchor" aria-label="anchor" href="#one-shot-turns-pi_run"></a>
 </h3>
-<p>Chunk options map directly onto <code><a href="../reference/pi_run.html">pi_run()</a></code> flags:</p>
-<ul>
-<li>
-<code>model</code> / <code>provider</code> / <code>thinking</code>:
-select model and reasoning budget</li>
-<li>
-<code>extension</code> and <code>no_extensions = TRUE</code>:
-isolate explicit CLI extensions</li>
-<li>
-<code>session</code>: share conversation memory across chunks via
-<code>--session-id</code>
-</li>
-<li>
-<code>dir</code>: set the project root that scopes Pi’s file
-tools</li>
-</ul>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pi_run.html">pi_run</a></span><span class="op">(</span><span class="st">"Name two advantages of DuckDB for local analytics in one short sentence."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; DuckDB offers fast in-process analytics and direct querying of formats like Parquet.</span></span></code></pre></div>
 </div>
-</div>
-<div class="section level2">
-<h2 id="scripting-api-pi_run-pi_stream-and-pi_session">Scripting API: <code>pi_run()</code>, <code>pi_stream()</code>, and
-<code>pi_session()</code><a class="anchor" aria-label="anchor" href="#scripting-api-pi_run-pi_stream-and-pi_session"></a>
-</h2>
-<p>The engines are thin wrappers around three R functions:</p>
+<div class="section level3">
+<h3 id="passing-files-and-images-files----">Passing files and images (<code>files = ...</code>)<a class="anchor" aria-label="anchor" href="#passing-files-and-images-files----"></a>
+</h3>
+<p>Pi’s built-in <code>read</code> tool and <code>@file</code> syntax
+handle images and files natively — <code>piknit</code> validates paths
+and forwards them as <code>@&lt;path&gt;</code> arguments:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># One ephemeral turn returning a classed pi_reply</span></span>
-<span><span class="va">reply</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_run.html">pi_run</a></span><span class="op">(</span><span class="st">"Name two benefits of reproducible builds in one short sentence."</span><span class="op">)</span></span>
-<span><span class="va">reply</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">reply</span>, <span class="st">"model"</span><span class="op">)</span></span></code></pre></div>
-<p>Multi-turn memory across calls with <code><a href="../reference/pi_session.html">pi_session()</a></code>:</p>
+<code class="sourceCode R"><span><span class="va">logo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"help"</span>, <span class="st">"figures"</span>, <span class="st">"logo.png"</span>, package <span class="op">=</span> <span class="st">"piknit"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">logo</span><span class="op">)</span><span class="op">)</span> <span class="va">logo</span> <span class="op">&lt;-</span> <span class="st">"../man/figures/logo.png"</span></span>
+<span><span class="fu"><a href="../reference/pi_run.html">pi_run</a></span><span class="op">(</span></span>
+<span>  <span class="st">"Describe this R package hex sticker in one concise sentence."</span>,</span>
+<span>  files <span class="op">=</span> <span class="va">logo</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; A hexagonal “piknit” sticker features colorful knitted blocks crossed by needles and yarn on a subtle grid background.</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="streaming-over-rpc-pi_stream">Streaming over RPC (<code>pi_stream</code>)<a class="anchor" aria-label="anchor" href="#streaming-over-rpc-pi_stream"></a>
+</h3>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">deltas</span> <span class="op">&lt;-</span> <span class="fl">0L</span></span>
+<span><span class="va">reply</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_stream.html">pi_stream</a></span><span class="op">(</span></span>
+<span>  <span class="st">"In five words, define reproducible research."</span>,</span>
+<span>  on_delta <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">chunk</span><span class="op">)</span> <span class="va">deltas</span> <span class="op">&lt;&lt;-</span> <span class="va">deltas</span> <span class="op">+</span> <span class="fl">1L</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">deltas</span></span>
+<span><span class="co">#&gt; [1] 6</span></span>
+<span><span class="va">reply</span></span>
+<span><span class="co">#&gt; Research others can independently reproduce.</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="multi-turn-memory-pi_session">Multi-turn memory (<code>pi_session</code>)<a class="anchor" aria-label="anchor" href="#multi-turn-memory-pi_session"></a>
+</h3>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_session.html">pi_session</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the token ALPHA-42. Reply only: stored."</span><span class="op">)</span></span>
-<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What token did I just ask you to remember? Reply with the token only."</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the sample ID SAMPLE-77. Reply with only: stored."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797454726-529702'; creating a new session with that id.</span></span>
+<span><span class="co">#&gt; stored.</span></span>
+<span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What sample ID did I ask you to remember? Reply with the ID only."</span><span class="op">)</span></span>
+<span><span class="co">#&gt; SAMPLE-77</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
-<h2 id="choosing-between-cli-and-durable-backends">Choosing between CLI and durable backends<a class="anchor" aria-label="anchor" href="#choosing-between-cli-and-durable-backends"></a>
+<h2 id="cli-maintenance-from-r">CLI maintenance from R<a class="anchor" aria-label="anchor" href="#cli-maintenance-from-r"></a>
 </h2>
-<ul>
-<li>Use <strong><code>pi_agent(backend = "durable")</code></strong> (see
-<code><a href="../articles/durable-backend.html">vignette("durable-backend")</a></code>) when you want idempotent chunk
-caching (<code>requestId</code>), crash/resume, parked R tools, and
-DuckDB-queryable transcripts.</li>
-<li>Use <strong><code>{pi}</code> / <code><a href="../reference/pi_run.html">pi_run()</a></code> /
-<code><a href="../reference/pi_session.html">pi_session()</a></code></strong> when a chunk needs existing
-<code>pi</code> CLI extensions (<code>-e</code>,
-<code>settings.json</code> packages), which
-<code>@earendil-works/pi-durable</code> does not load directly.</li>
-</ul>
+<p>Mundane Pi maintenance stays one call away via <code><a href="../reference/pi_cli.html">pi_cli()</a></code>
+and its helpers (<code><a href="../reference/pi_cli.html">pi_list()</a></code>, <code><a href="../reference/pi_cli.html">pi_models()</a></code>,
+<code><a href="../reference/pi_cli.html">pi_install()</a></code>, <code><a href="../reference/pi_cli.html">pi_update()</a></code>,
+<code><a href="../reference/pi_cli.html">pi_auth_check()</a></code>):</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/pi_cli.html">pi_auth_check</a></span><span class="op">(</span>provider <span class="op">=</span> <span class="st">"openai-codex"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $status</span></span>
+<span><span class="co">#&gt; [1] "ready"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $provider</span></span>
+<span><span class="co">#&gt; [1] "openai-codex"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $authType</span></span>
+<span><span class="co">#&gt; [1] "oauth"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/pi_cli.html">pi_models</a></span><span class="op">(</span><span class="st">"gpt-5.6"</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "provider      model          context  max-out  thinking  images"</span></span>
+<span><span class="co">#&gt; [2] "openai        gpt-5.6-cyber  400K     128K     yes       yes   "</span></span>
+<span><span class="co">#&gt; [3] "openai        gpt-5.6-luna   272K     128K     yes       yes   "</span></span>
+<span><span class="co">#&gt; [4] "openai        gpt-5.6-sol    272K     128K     yes       yes   "</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

@@ -1,8 +1,9 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/404.html</loc></url>
-<url><loc>https://sounkou-bioinfo.github.io/piknit/articles/durable-backend.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/articles/durable-execution.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/articles/index.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/articles/literate-engines.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/articles/structured-and-batch.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/authors.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/index.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/news/index.html</loc></url>

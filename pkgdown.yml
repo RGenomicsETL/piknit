@@ -2,9 +2,10 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
-  durable-backend: durable-backend.html
+  durable-execution: durable-execution.html
   literate-engines: literate-engines.html
-last_built: 2026-12-16T20:54Z
+  structured-and-batch: structured-and-batch.html
+last_built: 2026-12-16T21:01Z
 urls:
   reference: https://sounkou-bioinfo.github.io/piknit/reference
   article: https://sounkou-bioinfo.github.io/piknit/articles
