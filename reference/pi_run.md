@@ -69,7 +69,7 @@ pi_run(
   Optional session id. When set, turns that share the id share
   conversation memory (a persistent session across chunks); when `NULL`
   (default) the turn is ephemeral (`--no-session`). See
-  [`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md).
+  [`pi_session()`](https://rgenomicsetl.github.io/piknit/reference/pi_session.md).
 
 - thinking:
 
@@ -162,14 +162,14 @@ pi_run(
 ## Value
 
 A
-[pi_reply](https://sounkou-bioinfo.github.io/piknit/reference/pi_reply.md)
+[pi_reply](https://rgenomicsetl.github.io/piknit/reference/pi_reply.md)
 — the agent's reply lines (a character vector with a plain-printing
 method), carrying `prompt` and `model` as attributes. On spawn failure
 the reply is the single line `"[pi unavailable]"`.
 
 ## See also
 
-[`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md)
+[`pi_session()`](https://rgenomicsetl.github.io/piknit/reference/pi_session.md)
 for multi-turn continuity.
 
 ## Examples

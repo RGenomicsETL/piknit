@@ -21,7 +21,7 @@ pi_tool_reply(agent, job, result, signal_name = "piknit.r-tool-result")
 - result:
 
   Result from
-  [`pi_tool_dispatch()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_dispatch.md).
+  [`pi_tool_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_dispatch.md).
 
 - signal_name:
 

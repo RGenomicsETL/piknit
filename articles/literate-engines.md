@@ -92,13 +92,13 @@ s$ask("What sample ID did I ask you to remember? Reply with the ID only.")
 ## CLI maintenance from R
 
 Mundane Pi maintenance stays one call away via
-[`pi_cli()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md)
+[`pi_cli()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)
 and its helpers
-([`pi_list()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
-[`pi_models()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
-[`pi_install()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
-[`pi_update()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md),
-[`pi_auth_check()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.md)):
+([`pi_list()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+[`pi_models()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+[`pi_install()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+[`pi_update()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md),
+[`pi_auth_check()`](https://rgenomicsetl.github.io/piknit/reference/pi_cli.md)):
 
 ``` r
 

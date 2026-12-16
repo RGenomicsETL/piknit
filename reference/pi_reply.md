@@ -1,6 +1,6 @@
 # The reply from a Pi agent turn
 
-[`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+[`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md)
 and a session's `ask()` return a `pi_reply`: the agent's output as a
 character vector (one element per line) carrying the `prompt` and
 `model` as attributes, with a print method that writes the lines

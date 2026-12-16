@@ -42,7 +42,7 @@ pi_durable_start(
 - dir:
 
   Host directory; see
-  [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md).
+  [`pi_durable_doctor()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.md).
 
 - timeout:
 
@@ -51,7 +51,7 @@ pi_durable_start(
 - tools:
 
   Optional `pi_tool` or list of `pi_tool` objects from
-  [`pi_tool()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool.md).
+  [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md).
   Registered as proxy tools on the host so model tool calls bounce back
   and execute directly in your live R session.
 
@@ -66,7 +66,7 @@ A `pi_durable_host` environment with fields `url`, `db`, `process` (a
 [`processx::process`](http://processx.r-lib.org/reference/process.md))
 and `log` (the host's stderr file), and methods `agent(...)`, which
 calls
-[`pi_agent()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_agent.md)
+[`pi_agent()`](https://rgenomicsetl.github.io/piknit/reference/pi_agent.md)
 on this host, and [`stop()`](https://rdrr.io/r/base/stop.html).
 
 ## Examples

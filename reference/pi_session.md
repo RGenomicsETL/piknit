@@ -22,7 +22,7 @@ pi_session(id = NULL, ...)
 - ...:
 
   Defaults forwarded to
-  [`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+  [`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md)
   for every turn (e.g. `model`, `provider`, `extension`, `thinking`,
   `timeout`).
 
@@ -35,7 +35,7 @@ over the session defaults), and
 
 ## See also
 
-[`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+[`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md)
 
 ## Examples
 

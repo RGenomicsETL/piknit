@@ -1,7 +1,7 @@
 # Ask a Pi agent for structured output
 
-Adds JSON Schema instructions to the prompt, then parses and validates
-the reply. Validation errors are reported without an automatic retry.
+Thin wrapper for `agent$ask(prompt, schema = schema, ...)`. Adds JSON
+Schema instructions to the prompt, then parses and validates the reply.
 
 ## Usage
 
@@ -34,4 +34,4 @@ pi_ask_structured(agent, prompt, schema, request_id = NULL, ...)
 ## Value
 
 The result of
-[`pi_parse_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_parse_structured.md).
+[`pi_parse_structured()`](https://rgenomicsetl.github.io/piknit/reference/pi_parse_structured.md).

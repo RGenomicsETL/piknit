@@ -56,7 +56,7 @@ pi_map(
 ## Value
 
 A list of
-[pi_reply](https://sounkou-bioinfo.github.io/piknit/reference/pi_reply.md)
+[pi_reply](https://rgenomicsetl.github.io/piknit/reference/pi_reply.md)
 objects or structured results. Object schemas with scalar properties
 produce a data frame, with `NA` for absent optional properties. Results
 with unspecified extra properties remain a list.

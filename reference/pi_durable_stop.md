@@ -16,7 +16,7 @@ pi_durable_stop(host)
 - host:
 
   A `pi_durable_host` from
-  [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md).
+  [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md).
 
 ## Value
 

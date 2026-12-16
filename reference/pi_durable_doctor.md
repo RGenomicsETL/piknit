@@ -18,7 +18,7 @@ pi_durable_doctor(dir = NULL)
 
   Host directory to inspect. `NULL` uses the first of
   `getOption("piknit.durable.dir")`, the
-  [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md)
+  [`pi_durable_setup()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_setup.md)
   cache, and the copy shipped with piknit that has its Node dependencies
   installed.
 

@@ -33,7 +33,7 @@ pi_durable_doctor()
 
 ## Starting a durable host and proving idempotency
 
-[`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md)
+[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md)
 launches the local Node durable endpoint backed by a DuckDB file and
 connects R through `Rducknng`:
 

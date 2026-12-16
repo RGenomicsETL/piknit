@@ -9,13 +9,18 @@ checks, and a DuckDB-backed durable round-trip.
 
 ## Install
 
-### Basic (CLI & knitr engines)
+Install `piknit` (and `Rducknng` for the durable backend) from
+[RGenomicsETL R-universe](https://rgenomicsetl.r-universe.dev):
 
 ``` r
 
-# remotes::install_github("sounkou-bioinfo/piknit")
-library(piknit)
+install.packages(
+  c("piknit", "Rducknng", "processx", "DBI", "jsonlite"),
+  repos = c("https://rgenomicsetl.r-universe.dev", "https://cloud.r-project.org")
+)
 ```
+
+### Basic (CLI & knitr engines)
 
 Needs the `pi` CLI on `PATH`
 (`npm install -g @earendil-works/pi-coding-agent` and
@@ -25,10 +30,6 @@ Needs the `pi` CLI on `PATH`
 ### Durable backend (DuckDB + NNG + live R tools + resumable batches)
 
 ``` r
-
-install.packages(c("processx", "DBI", "jsonlite"))
-# Install Rducknng from RGenomicsETL (https://github.com/RGenomicsETL/ducknng)
-# remotes::install_github("RGenomicsETL/ducknng", subdir = "r/Rducknng")
 
 library(piknit)
 pi_durable_setup()   # installs Node dependencies into a writable user cache dir
@@ -114,27 +115,27 @@ For literate rendering and batch extraction, **durable execution** gives
 you:
 
 - **Idempotent turns**:
-  [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md)
+  [`pi_durable_request_id()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_request_id.md)
   hashes `(document, label, prompt, model)` so re-rendering or resuming
   an interrupted
-  [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+  [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
   replays completed items from DuckDB instead of paying twice.
 - **Structured output & batching**: `pi_type_*` JSON Schema builders,
-  [`pi_ask_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_ask_structured.md),
+  [`pi_ask_structured()`](https://rgenomicsetl.github.io/piknit/reference/pi_ask_structured.md),
   and resumable
-  [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+  [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
   returning typed R lists and data frames.
 - **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))` with
-  [`pi_tool_registry()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_registry.md),
-  [`pi_tool_dispatch()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_dispatch.md),
+  [`pi_tool_registry()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_registry.md),
+  [`pi_tool_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_dispatch.md),
   and
-  [`pi_tool_reply()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_reply.md).
+  [`pi_tool_reply()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_reply.md).
 - **Host lifecycle from R**:
-  [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md),
-  [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md),
-  [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md),
+  [`pi_durable_doctor()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.md),
+  [`pi_durable_setup()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_setup.md),
+  [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md),
   and
-  [`pi_durable_stop()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.md).
+  [`pi_durable_stop()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_stop.md).
 
 ``` r
 
@@ -172,12 +173,12 @@ pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
 `agent$submit()` returns a `pi_submission` handle immediately without
 blocking R; `agent$wait()` settles it (and automatically pumps any
 registered R tools).
-[`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+[`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
 submits all prompts upfront (`concurrent = TRUE`) with deterministic
 per-item `requestId`s so interrupted batches resume from DuckDB without
 re-paying completed rows.
 
-[`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md)
+[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md)
 defaults to a local `ipc://` socket beside the DuckDB file and forwards
 any `ducknng` NNG URL passed to `listen =` / `url =`.
 
@@ -203,7 +204,7 @@ pi_durable_stop(host)
 ### R functions as live agent tools (`pi_tool`)
 
 Pass
-[`pi_tool()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool.md)
+[`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
 objects directly to `pi_durable_start(tools = ...)`. Like
 `pi-claude-code` in reverse, Pi exposes them as proxy tools and bounces
 every model tool call straight back to your live R session:
@@ -227,23 +228,23 @@ pi_durable_stop(host)
 
 ## Vignettes
 
-- [`vignette("literate-engines", package = "piknit")`](https://sounkou-bioinfo.github.io/piknit/articles/literate-engines.md)
+- [`vignette("literate-engines", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/literate-engines.md)
   — `{pi}`, `{pish}`,
-  [`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md),
+  [`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md),
   `files =`,
-  [`pi_stream()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_stream.md),
-  [`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md),
+  [`pi_stream()`](https://rgenomicsetl.github.io/piknit/reference/pi_stream.md),
+  [`pi_session()`](https://rgenomicsetl.github.io/piknit/reference/pi_session.md),
   and CLI maintenance helpers.
-- [`vignette("durable-execution", package = "piknit")`](https://sounkou-bioinfo.github.io/piknit/articles/durable-execution.md)
+- [`vignette("durable-execution", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/durable-execution.md)
   —
-  [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md),
+  [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md),
   DuckDB persistence, idempotent `requestId`s, `fork()`, and
   crash/reopen recovery.
-- [`vignette("structured-and-batch", package = "piknit")`](https://sounkou-bioinfo.github.io/piknit/articles/structured-and-batch.md)
+- [`vignette("structured-and-batch", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/structured-and-batch.md)
   — `pi_type_*()` schemas,
-  [`pi_ask_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_ask_structured.md),
+  [`pi_ask_structured()`](https://rgenomicsetl.github.io/piknit/reference/pi_ask_structured.md),
   and resumable
-  [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+  [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
   batches.
 
 ## License

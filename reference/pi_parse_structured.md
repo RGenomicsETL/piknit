@@ -16,12 +16,12 @@ pi_parse_structured(text, schema)
 - text:
 
   Reply text, as character lines or a
-  [pi_reply](https://sounkou-bioinfo.github.io/piknit/reference/pi_reply.md).
+  [pi_reply](https://rgenomicsetl.github.io/piknit/reference/pi_reply.md).
 
 - schema:
 
   A schema built with
-  [`pi_type_object()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_schema.md)
+  [`pi_type_object()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
   or another type builder.
 
 ## Value

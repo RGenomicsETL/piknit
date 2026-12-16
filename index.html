@@ -12,7 +12,7 @@
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Embed the Pi Coding Agent in R">
 <meta name="description" content="Embed the Pi coding agent in R. Drive a live agent from R with a small scripting API - one turn with pi_run(), a multi-turn session that keeps its memory with pi_session() - or drop it straight into R Markdown and Quarto through custom knitr engines that run a live agent (and fail-loud command-line tools) at render time, weaving the agent's real replies and tool output into the document. Rendering becomes an integration test: a stale claim or a broken command fails the build. Inspired by the leanknit and duckknit literate-engine packages.">
 <meta property="og:description" content="Embed the Pi coding agent in R. Drive a live agent from R with a small scripting API - one turn with pi_run(), a multi-turn session that keeps its memory with pi_session() - or drop it straight into R Markdown and Quarto through custom knitr engines that run a live agent (and fail-loud command-line tools) at render time, weaving the agent's real replies and tool output into the document. Rendering becomes an integration test: a stale claim or a broken command fails the build. Inspired by the leanknit and duckknit literate-engine packages.">
-<meta property="og:image" content="https://sounkou-bioinfo.github.io/piknit/logo.png">
+<meta property="og:image" content="https://rgenomicsetl.github.io/piknit/logo.png">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -39,7 +39,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/sounkou-bioinfo/piknit/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/RGenomicsETL/piknit/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -59,23 +59,22 @@
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
 </h2>
+<p>Install <code>piknit</code> (and <code>Rducknng</code> for the durable backend) from <a href="https://rgenomicsetl.r-universe.dev" class="external-link">RGenomicsETL R-universe</a>:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"piknit"</span>, <span class="st">"Rducknng"</span>, <span class="st">"processx"</span>, <span class="st">"DBI"</span>, <span class="st">"jsonlite"</span><span class="op">)</span>,</span>
+<span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://rgenomicsetl.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="basic-cli--knitr-engines">Basic (CLI &amp; knitr engines)<a class="anchor" aria-label="anchor" href="#basic-cli--knitr-engines"></a>
 </h3>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># remotes::install_github("sounkou-bioinfo/piknit")</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/sounkou-bioinfo/piknit" class="external-link">piknit</a></span><span class="op">)</span></span></code></pre></div>
 <p>Needs the <code>pi</code> CLI on <code>PATH</code> (<code>npm install -g @earendil-works/pi-coding-agent</code> and <code>pi auth login &lt;provider&gt;</code>). Configure defaults with <code>options(piknit.model = "provider/id")</code> or <code>PIKNIT_PI</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="durable-backend-duckdb--nng--live-r-tools--resumable-batches">Durable backend (DuckDB + NNG + live R tools + resumable batches)<a class="anchor" aria-label="anchor" href="#durable-backend-duckdb--nng--live-r-tools--resumable-batches"></a>
 </h3>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"processx"</span>, <span class="st">"DBI"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co"># Install Rducknng from RGenomicsETL (https://github.com/RGenomicsETL/ducknng)</span></span>
-<span><span class="co"># remotes::install_github("RGenomicsETL/ducknng", subdir = "r/Rducknng")</span></span>
-<span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/sounkou-bioinfo/piknit" class="external-link">piknit</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/RGenomicsETL/piknit" class="external-link">piknit</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/pi_durable_setup.html">pi_durable_setup</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># installs Node dependencies into a writable user cache dir</span></span>
 <span><span class="fu"><a href="reference/pi_durable_doctor.html">pi_durable_doctor</a></span><span class="op">(</span><span class="op">)</span>  <span class="co"># verifies node &gt;= 22.19, pi auth, Rducknng, ducknng, and deps</span></span></code></pre></div>
 <p>Quick offline smoke test (zero API calls):</p>
@@ -241,8 +240,8 @@
   </main><aside class="col-md-3"><div class="links">
 <h2 data-toc-skip>Links</h2>
 <ul class="list-unstyled">
-<li><a href="https://github.com/sounkou-bioinfo/piknit/" class="external-link">Browse source code</a></li>
-<li><a href="https://github.com/sounkou-bioinfo/piknit/issues" class="external-link">Report a bug</a></li>
+<li><a href="https://github.com/RGenomicsETL/piknit/" class="external-link">Browse source code</a></li>
+<li><a href="https://github.com/RGenomicsETL/piknit/issues" class="external-link">Report a bug</a></li>
 </ul>
 </div>
 

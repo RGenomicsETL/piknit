@@ -2,9 +2,9 @@
 
 piknit is a way to **embed the Pi coding agent in R**. Drive a live
 agent from R with a small scripting API
-([`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+([`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md)
 for one turn,
-[`pi_session()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_session.md)
+[`pi_session()`](https://rgenomicsetl.github.io/piknit/reference/pi_session.md)
 for a memory-keeping multi-turn session), or drop it into R Markdown /
 Quarto through custom knitr engines that run a live agent (and fail-loud
 shell commands) at render time, weaving the agent's *real* replies and
@@ -28,16 +28,18 @@ behind leanknit and duckknit.
 
 `piknit.bin` (or env `PIKNIT_PI`) sets the pi binary; `piknit.model` and
 `piknit.provider` set defaults for
-[`pi_run()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_run.md)
+[`pi_run()`](https://rgenomicsetl.github.io/piknit/reference/pi_run.md)
 and the `pi` engine.
 
 ## See also
 
 Useful links:
 
-- <https://github.com/sounkou-bioinfo/piknit>
+- <https://rgenomicsetl.github.io/piknit/>
 
-- Report bugs at <https://github.com/sounkou-bioinfo/piknit/issues>
+- <https://github.com/RGenomicsETL/piknit>
+
+- Report bugs at <https://github.com/RGenomicsETL/piknit/issues>
 
 ## Author
 

@@ -13,7 +13,7 @@ pi_tool_dispatch(registry, job)
 - registry:
 
   Named tool list from
-  [`pi_tool_registry()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_registry.md).
+  [`pi_tool_registry()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_registry.md).
 
 - job:
 

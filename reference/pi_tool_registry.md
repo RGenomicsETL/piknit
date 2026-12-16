@@ -13,7 +13,7 @@ pi_tool_registry(...)
 - ...:
 
   Objects from
-  [`pi_tool()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool.md),
+  [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md),
   or a single list of these objects.
 
 ## Value
