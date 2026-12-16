@@ -149,6 +149,9 @@ pi_durable_setup <- function(dir = tools::R_user_dir("piknit", "cache")) {
 #' @param tools Optional `pi_tool` or list of `pi_tool` objects from
 #'   [pi_tool()]. Registered as proxy tools on the host so model tool calls
 #'   bounce back and execute directly in your live R session.
+#' @param extensions Optional [pi_extension()] or list of [pi_extension()]
+#'   objects whose tools, system-prompt sections, and slash commands are
+#'   registered on the host.
 #' @param extra_args Further command-line arguments for the host, e.g.
 #'   `"--faux"` for an offline echo model.
 #' @return A `pi_durable_host` environment with fields `url`, `db`, `process`
@@ -165,7 +168,7 @@ pi_durable_setup <- function(dir = tools::R_user_dir("piknit", "cache")) {
 pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
                              model = getOption("piknit.model"), listen = NULL,
                              extension_path = NULL, dir = NULL, timeout = 15,
-                             tools = NULL, extra_args = character()) {
+                             tools = NULL, extensions = NULL, extra_args = character()) {
   .pi_durable_string(db, "db")
   if (!is.null(model)) {
     .pi_durable_string(model, "model")
@@ -193,7 +196,23 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
   node <- unname(Sys.which("node"))
   if (!nzchar(node)) stop("pi_durable_start() needs `node` on the PATH.", call. = FALSE)
 
-  tool_registry <- if (is.null(tools)) NULL else pi_tool_registry(tools)
+  ext_tools <- list()
+  ext_sections <- list()
+  ext_commands <- list()
+  if (!is.null(extensions)) {
+    if (inherits(extensions, "pi_extension")) extensions <- list(extensions)
+    if (!is.list(extensions)) stop("`extensions` must be a pi_extension or list of pi_extension objects.", call. = FALSE)
+    for (ext in extensions) {
+      if (!inherits(ext, "pi_extension")) stop("Every entry in `extensions` must be a pi_extension.", call. = FALSE)
+      ext_tools <- c(ext_tools, unname(ext$tools))
+      for (k in names(ext$sections)) ext_sections[[k]] <- ext$sections[[k]]
+      for (k in names(ext$commands)) ext_commands[[k]] <- ext$commands[[k]]
+    }
+  }
+  all_tools <- if (is.null(tools)) ext_tools else {
+    c(if (inherits(tools, "pi_tool")) list(tools) else unname(tools), ext_tools)
+  }
+  tool_registry <- if (length(all_tools) == 0L) NULL else pi_tool_registry(all_tools)
   tools_file <- NULL
   if (!is.null(tool_registry)) {
     if (!requireNamespace("jsonlite", quietly = TRUE)) {
@@ -205,6 +224,15 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
     })
     writeLines(jsonlite::toJSON(specs, auto_unbox = TRUE, null = "null"), tools_file)
   }
+  sections_file <- NULL
+  if (length(ext_sections) > 0L) {
+    if (!requireNamespace("jsonlite", quietly = TRUE)) {
+      stop("pi_durable_start(extensions = ...) needs the 'jsonlite' package.", call. = FALSE)
+    }
+    sections_file <- tempfile("piknit-sections-", fileext = ".json")
+    sec_specs <- lapply(names(ext_sections), function(k) list(key = k, text = ext_sections[[k]]))
+    writeLines(jsonlite::toJSON(sec_specs, auto_unbox = TRUE, null = "null"), sections_file)
+  }
 
   db <- normalizePath(db, mustWork = FALSE)
   locator <- tempfile("piknit-host-", fileext = ".url")
@@ -213,7 +241,9 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
             "--pi-bin", .pi_bin(),
             if (!is.null(model)) c("--model", model),
             if (!is.null(listen)) c("--listen", listen),
-            if (!is.null(tools_file)) c("--tools-json", tools_file), extra_args)
+            if (!is.null(tools_file)) c("--tools-json", tools_file),
+            if (!is.null(sections_file)) c("--sections-json", sections_file),
+            extra_args)
   process <- processx::process$new(node, args, wd = dir, stdout = NULL, stderr = log,
                                    cleanup = TRUE)
   deadline <- Sys.time() + timeout
@@ -239,11 +269,14 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
   host$locator <- locator
   host$model <- model
   host$tools_file <- tools_file
+  host$sections_file <- sections_file
   host$tools <- tool_registry
+  host$commands <- if (length(ext_commands) > 0L) ext_commands else NULL
   host$agent <- function(...) {
     dots <- list(...)
     if (is.null(dots$model) && !is.null(host$model)) dots$model <- host$model
     if (is.null(dots$tools) && !is.null(host$tools)) dots$tools <- host$tools
+    if (is.null(dots$commands) && !is.null(host$commands)) dots$commands <- host$commands
     do.call(pi_agent, c(list("durable", url = url), dots))
   }
   host$stop <- function() pi_durable_stop(host)
@@ -273,6 +306,7 @@ pi_durable_stop <- function(host) {
   }
   unlink(host$locator)
   if (!is.null(host$tools_file)) unlink(host$tools_file)
+  if (!is.null(host$sections_file)) unlink(host$sections_file)
   invisible(host)
 }
 

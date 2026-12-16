@@ -22,6 +22,11 @@ reference:
       - pi_schema
       - pi_map
       - pi_tool
+      - pi_extension
+      - pi_command
+      - pi_extension_dispatch
+      - pi_extension_write_shim
+      - pi_extension_serve
   - title: One-shot CLI & knitr engines
     desc: Direct CLI turns, sessions, and fail-loud knitr engines.
     contents:

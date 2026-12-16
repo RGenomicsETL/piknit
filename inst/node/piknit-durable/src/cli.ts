@@ -6,13 +6,14 @@ import { parseArgs } from "node:util";
 import type { Message } from "@earendil-works/pi-ai";
 import { createModels, type Provider } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
+import { section } from "@earendil-works/pi-durable";
 import { openDurableEndpoint, type DurableEndpointOptions } from "./host/ducknng-endpoint.ts";
 import { createPiAuth } from "./host/pi-auth.ts";
 import { createParkedRTool, jsonSchemaToPiSchema, ParkedJobQueue, R_TOOL_RESULT_SIGNAL } from "./host/r-tools.ts";
 
 const usage = `Usage: node src/cli.ts [--db <path>] [--listen <url>] [--locator <path>]
                       [--model <provider/id>] [--extension <path>] [--pi-bin <path>]
-                      [--tools-json <path>] [--faux]`;
+                      [--tools-json <path>] [--sections-json <path>] [--faux]`;
 
 function parseModel(value: string | undefined) {
 	if (value === undefined) return undefined;
@@ -59,6 +60,7 @@ async function main() {
 			extension: { type: "string" },
 			"pi-bin": { type: "string" },
 			"tools-json": { type: "string" },
+			"sections-json": { type: "string" },
 			faux: { type: "boolean", default: false },
 			help: { type: "boolean", short: "h", default: false },
 		},
@@ -94,6 +96,13 @@ async function main() {
 		);
 		options.signals = [R_TOOL_RESULT_SIGNAL];
 		options.parkedJobs = parkedJobs;
+	}
+	if (values["sections-json"]) {
+		const rawSections = JSON.parse(await readFile(values["sections-json"], "utf8")) as Array<{
+			key: string;
+			text: string;
+		}>;
+		options.sections = rawSections.map((spec) => section(spec.key, () => spec.text));
 	}
 	if (values.faux) {
 		options.provider = faux(model);

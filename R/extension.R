@@ -1,0 +1,369 @@
+#' Define a Pi slash command in R
+#'
+#' Pairs an R function with a slash command name and description for use inside
+#' [pi_extension()]. When invoked, `fn` receives a single character string
+#' containing any arguments passed after the slash command.
+#'
+#' @param fn R function accepting `(args)` (a single character string) and
+#'   returning a character string or R object formatted as text.
+#' @param name Slash command name (with or without leading `/`).
+#' @param description Short description shown in Pi's command list.
+#' @return A `pi_command` object.
+#' @export
+pi_command <- function(fn, name, description = "") {
+  if (!is.function(fn)) stop("`fn` must be a function.", call. = FALSE)
+  .pi_durable_string(name, "name")
+  clean_name <- sub("^/+", "", trimws(name))
+  if (!nzchar(clean_name)) stop("`name` must be a non-empty command name.", call. = FALSE)
+  if (!is.character(description) || length(description) != 1L || is.na(description)) {
+    stop("`description` must be a single string.", call. = FALSE)
+  }
+  structure(list(fn = fn, name = clean_name, description = description),
+            class = "pi_command")
+}
+
+#' Author a Pi extension in R
+#'
+#' Bundles R-implemented tools ([pi_tool()]), slash commands ([pi_command()]),
+#' and system-prompt sections into one `pi_extension` object. An extension can
+#' be:
+#' 1. Attached to a durable host via `pi_durable_start(extensions = ext)`.
+#' 2. Served to the Pi CLI (`pi -e`) over `ducknng` NNG via
+#'    [pi_extension_write_shim()] + [pi_extension_serve()].
+#'
+#' @param name Extension name (a single non-empty string).
+#' @param tools A [pi_tool()] or list of [pi_tool()] objects.
+#' @param commands A [pi_command()] or list of [pi_command()] objects.
+#' @param sections Named character vector or named list of system-prompt
+#'   section strings.
+#' @param description Optional extension description.
+#' @return A `pi_extension` object.
+#' @export
+pi_extension <- function(name, tools = list(), commands = list(),
+                         sections = list(), description = "") {
+  .pi_durable_string(name, "name")
+  if (!is.character(description) || length(description) != 1L || is.na(description)) {
+    stop("`description` must be a single string.", call. = FALSE)
+  }
+  if (inherits(tools, "pi_tool")) tools <- list(tools)
+  if (!is.list(tools)) stop("`tools` must be a pi_tool or list of pi_tool objects.", call. = FALSE)
+  tool_map <- list()
+  for (tool in tools) {
+    if (!inherits(tool, "pi_tool")) stop("Every entry in `tools` must be a pi_tool.", call. = FALSE)
+    if (tool$name %in% names(tool_map)) stop("Duplicate tool name in extension: ", tool$name, call. = FALSE)
+    tool_map[[tool$name]] <- tool
+  }
+
+  if (inherits(commands, "pi_command")) commands <- list(commands)
+  if (!is.list(commands)) stop("`commands` must be a pi_command or list of pi_command objects.", call. = FALSE)
+  cmd_map <- list()
+  for (cmd in commands) {
+    if (!inherits(cmd, "pi_command")) stop("Every entry in `commands` must be a pi_command.", call. = FALSE)
+    if (cmd$name %in% names(cmd_map)) stop("Duplicate command name in extension: ", cmd$name, call. = FALSE)
+    cmd_map[[cmd$name]] <- cmd
+  }
+
+  sec_map <- list()
+  if (length(sections) > 0L) {
+    if (is.character(sections)) sections <- as.list(sections)
+    if (!is.list(sections) || is.null(names(sections)) || any(!nzchar(names(sections)))) {
+      stop("`sections` must be a named character vector or named list of strings.", call. = FALSE)
+    }
+    for (key in names(sections)) {
+      val <- sections[[key]]
+      .pi_durable_string(val, paste0("sections[['", key, "']]"))
+      sec_map[[key]] <- val
+    }
+  }
+
+  structure(list(
+    name = name,
+    description = description,
+    tools = tool_map,
+    commands = cmd_map,
+    sections = sec_map
+  ), class = "pi_extension")
+}
+
+#' @export
+print.pi_extension <- function(x, ...) {
+  cat("<pi_extension:", x$name, ">\n", sep = "")
+  if (nzchar(x$description)) cat("  ", x$description, "\n", sep = "")
+  cat("  tools:    ", if (length(x$tools)) paste(names(x$tools), collapse = ", ") else "(none)", "\n", sep = "")
+  cat("  commands: ", if (length(x$commands)) paste0("/", names(x$commands), collapse = ", ") else "(none)", "\n", sep = "")
+  cat("  sections: ", if (length(x$sections)) paste(names(x$sections), collapse = ", ") else "(none)", "\n", sep = "")
+  invisible(x)
+}
+
+.pi_extension_format_value <- function(value) {
+  if (is.null(value)) return("")
+  if (is.character(value)) return(paste(value, collapse = "\n"))
+  if (is.atomic(value) && length(value) == 1L) return(as.character(value))
+  if (requireNamespace("jsonlite", quietly = TRUE)) {
+    return(as.character(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null")))
+  }
+  paste(utils::capture.output(print(value)), collapse = "\n")
+}
+
+#' Dispatch one extension request in R
+#'
+#' Executes a single tool or slash-command request against a [pi_extension()],
+#' catching R errors and returning a structured `list(ok, text, error)` payload.
+#'
+#' @param ext A [pi_extension()] object.
+#' @param request Named list with `type` (`"tool"` or `"command"`), `name`, and
+#'   either `params` (list, for tools) or `args` (string, for commands).
+#' @return A named list with `ok` (logical), `text` (character), and `error`
+#'   (character or `NULL`).
+#' @export
+pi_extension_dispatch <- function(ext, request) {
+  if (!inherits(ext, "pi_extension")) stop("`ext` must be a pi_extension.", call. = FALSE)
+  if (!is.list(request) || !is.character(request$type) || length(request$type) != 1L) {
+    return(list(ok = FALSE, text = "", error = "Invalid extension request: missing `type`."))
+  }
+  type <- request$type
+  name <- request$name
+  if (!is.character(name) || length(name) != 1L || !nzchar(name)) {
+    return(list(ok = FALSE, text = "", error = "Invalid extension request: missing `name`."))
+  }
+
+  if (identical(type, "tool")) {
+    tool <- ext$tools[[name]]
+    if (is.null(tool)) {
+      return(list(ok = FALSE, text = "", error = paste0("Unknown R extension tool: ", name)))
+    }
+    params <- request$params %||% list()
+    if (!is.list(params)) params <- as.list(params)
+    return(tryCatch({
+      val <- do.call(tool$fn, params)
+      list(ok = TRUE, text = .pi_extension_format_value(val), error = NULL)
+    }, error = function(e) {
+      list(ok = FALSE, text = "", error = conditionMessage(e))
+    }))
+  }
+
+  if (identical(type, "command")) {
+    clean <- sub("^/+", "", trimws(name))
+    cmd <- ext$commands[[clean]]
+    if (is.null(cmd)) {
+      return(list(ok = FALSE, text = "", error = paste0("Unknown R extension command: /", clean)))
+    }
+    args <- request$args %||% ""
+    if (!is.character(args) || length(args) != 1L) args <- paste(as.character(args), collapse = " ")
+    return(tryCatch({
+      val <- if (length(formals(cmd$fn)) == 0L) cmd$fn() else cmd$fn(args)
+      list(ok = TRUE, text = .pi_extension_format_value(val), error = NULL)
+    }, error = function(e) {
+      list(ok = FALSE, text = "", error = conditionMessage(e))
+    }))
+  }
+
+  list(ok = FALSE, text = "", error = paste0("Unsupported extension request type: ", type))
+}
+
+#' Write a Pi CLI extension shim backed by an R ducknng server
+#'
+#' Generates a self-contained TypeScript extension file that can be loaded by
+#' `pi -e <path>`. Every registered tool and slash command forwards its
+#' invocation over `ducknng` NNG to the R listener at `url` (started with
+#' [pi_extension_serve()]).
+#'
+#' @param ext A [pi_extension()] object.
+#' @param url The `ducknng` NNG URL where [pi_extension_serve()] listens (e.g.
+#'   `"ipc:///tmp/piknit-ext.ipc"`).
+#' @param path Output `.ts` file path.
+#' @param node_dir Optional durable Node directory containing
+#'   `node_modules/@duckdb/node-api`. Defaults to the active durable runtime.
+#' @param ducknng_path Optional path to `ducknng.duckdb_extension`.
+#' @return Invisibly, the normalized `path` to the written shim file.
+#' @export
+pi_extension_write_shim <- function(ext, url,
+                                    path = tempfile(paste0("piknit-ext-", ext$name, "-"), fileext = ".ts"),
+                                    node_dir = NULL, ducknng_path = NULL) {
+  if (!inherits(ext, "pi_extension")) stop("`ext` must be a pi_extension.", call. = FALSE)
+  .pi_durable_string(url, "url")
+  .pi_durable_string(path, "path")
+  if (!requireNamespace("jsonlite", quietly = TRUE)) {
+    stop("pi_extension_write_shim() needs the 'jsonlite' package.", call. = FALSE)
+  }
+
+  node_dir <- .pi_durable_dir(node_dir)
+  duckdb_pkg <- file.path(node_dir, "node_modules", "@duckdb", "node-api", "lib", "index.js")
+  if (!file.exists(duckdb_pkg)) {
+    stop("Cannot find @duckdb/node-api in ", node_dir, "; run pi_durable_setup() first.", call. = FALSE)
+  }
+  ducknng_path <- .pi_durable_extension(ducknng_path)
+  if (is.null(ducknng_path) || !nzchar(ducknng_path) || !file.exists(ducknng_path)) {
+    stop("Cannot find ducknng.duckdb_extension; set PIKNIT_DUCKNNG_EXTENSION or pass `ducknng_path`.", call. = FALSE)
+  }
+
+  tool_specs <- lapply(unname(ext$tools), function(t) {
+    params <- t$params
+    if (!is.list(params) || is.null(params$type)) {
+      params <- list(type = "object", properties = structure(list(), names = character(0)), required = list())
+    }
+    list(name = t$name, label = t$name, description = t$description, parameters = params)
+  })
+  cmd_specs <- lapply(unname(ext$commands), function(c) {
+    list(name = c$name, description = c$description)
+  })
+
+  spec_json <- as.character(jsonlite::toJSON(list(
+    name = ext$name,
+    url = url,
+    duckdbPkg = normalizePath(duckdb_pkg, winslash = "/", mustWork = TRUE),
+    ducknngPath = normalizePath(ducknng_path, winslash = "/", mustWork = TRUE),
+    tools = tool_specs,
+    commands = cmd_specs
+  ), auto_unbox = TRUE, null = "null", force = TRUE, pretty = TRUE))
+
+  shim <- c(
+    "// Generated by piknit::pi_extension_write_shim()",
+    'import { createRequire } from "node:module";',
+    paste0("const SPEC = ", spec_json, ";"),
+    'const require = createRequire(import.meta.url);',
+    'const { DuckDBInstance } = require(SPEC.duckdbPkg);',
+    "",
+    "let connPromise: Promise<any> | undefined;",
+    "function getConnection(): Promise<any> {",
+    "  if (!connPromise) {",
+    "    connPromise = (async () => {",
+    '      const inst = await DuckDBInstance.create(":memory:", { allow_unsigned_extensions: "true" });',
+    "      const conn = await inst.connect();",
+    "      await conn.run(`LOAD '${SPEC.ducknngPath.replaceAll(\"'\", \"''\")}'`);",
+    "      return conn;",
+    "    })();",
+    "  }",
+    "  return connPromise;",
+    "}",
+    "",
+    "async function callR(payload: Record<string, unknown>): Promise<{ ok: boolean; text: string; error?: string | null }> {",
+    "  const conn = await getConnection();",
+    "  const reader = await conn.runAndReadAll(",
+    '    "SELECT ok, error, payload FROM ducknng_request($url, encode($body), 300000, 0::UBIGINT)",',
+    "    { url: SPEC.url, body: JSON.stringify(payload) }",
+    "  );",
+    "  const row = reader.getRowObjects()[0] as any;",
+    '  if (!row || !row.ok) throw new Error(row?.error ?? "ducknng_request to R extension failed");',
+    '  const raw = new TextDecoder("utf-8").decode(row.payload.bytes);',
+    "  return JSON.parse(raw);",
+    "}",
+    "",
+    "export default function piknitRExtension(pi: any): void {",
+    "  for (const tool of SPEC.tools) {",
+    "    pi.registerTool({",
+    "      name: tool.name,",
+    "      label: tool.label,",
+    "      description: tool.description,",
+    "      parameters: tool.parameters,",
+    "      async execute(_toolCallId: string, params: unknown) {",
+    '        const res = await callR({ type: "tool", name: tool.name, params: params ?? {} });',
+    '        if (!res.ok) throw new Error(res.error ?? `R tool ${tool.name} failed`);',
+    '        return { content: [{ type: "text", text: res.text ?? "" }], details: res };',
+    "      },",
+    "    });",
+    "  }",
+    "  for (const cmd of SPEC.commands) {",
+    "    pi.registerCommand(cmd.name, {",
+    "      description: cmd.description,",
+    "      async handler(args: string, ctx: any) {",
+    '        const res = await callR({ type: "command", name: cmd.name, args: args ?? "" });',
+    '        if (res.ok) ctx.ui.notify(res.text ?? "", "info");',
+    '        else ctx.ui.notify(res.error ?? `R command /${cmd.name} failed`, "error");',
+    "      },",
+    "    });",
+    "  }",
+    "}"
+  )
+
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  writeLines(shim, path, useBytes = TRUE)
+  invisible(normalizePath(path, winslash = "/", mustWork = TRUE))
+}
+
+#' Serve an R-authored Pi extension over ducknng NNG
+#'
+#' Opens a `ducknng` NNG `rep` listener in R via `Rducknng`, dispatches
+#' incoming tool and slash-command requests with [pi_extension_dispatch()], and
+#' replies with JSON. Pair with [pi_extension_write_shim()] to expose live R
+#' tools and slash commands directly to `pi -e`.
+#'
+#' @param ext A [pi_extension()] object.
+#' @param listen Optional `ducknng` NNG listen URL (e.g. `"ipc:///tmp/ext.ipc"`
+#'   or `"tcp://127.0.0.1:0"`). Defaults to a temporary `ipc://` socket.
+#' @param timeout_ms Receive poll timeout in milliseconds (default `250L`).
+#' @param max_requests Stop cleanly after handling this many requests (default
+#'   `Inf` — run until interrupted).
+#' @param on_ready Optional callback `function(url)` invoked as soon as the
+#'   listener is bound.
+#' @return Invisibly, the number of requests handled.
+#' @export
+pi_extension_serve <- function(ext, listen = NULL, timeout_ms = 250L,
+                               max_requests = Inf, on_ready = NULL) {
+  if (!inherits(ext, "pi_extension")) stop("`ext` must be a pi_extension.", call. = FALSE)
+  if (!requireNamespace("Rducknng", quietly = TRUE)) {
+    stop("pi_extension_serve() needs the 'Rducknng' package.", call. = FALSE)
+  }
+  if (!requireNamespace("DBI", quietly = TRUE) ||
+      !requireNamespace("jsonlite", quietly = TRUE)) {
+    stop("pi_extension_serve() needs the 'DBI' and 'jsonlite' packages.", call. = FALSE)
+  }
+
+  temp_ipc <- NULL
+  if (is.null(listen)) {
+    temp_ipc <- tempfile("piknit-ext-", fileext = ".ipc")
+    listen <- paste0("ipc://", temp_ipc)
+  }
+  .pi_durable_string(listen, "listen")
+
+  con <- Rducknng::rducknng_connect()
+  sock_id <- NULL
+  on.exit({
+    if (!is.null(sock_id)) {
+      try(DBI::dbGetQuery(con, "SELECT * FROM (SELECT ducknng_close_socket(?::UBIGINT) AS s)",
+                          params = list(sock_id)), silent = TRUE)
+    }
+    try(DBI::dbDisconnect(con, shutdown = TRUE), silent = TRUE)
+    if (!is.null(temp_ipc) && file.exists(temp_ipc)) unlink(temp_ipc)
+  }, add = TRUE)
+
+  opened <- DBI::dbGetQuery(con, "SELECT s.* FROM (SELECT ducknng_open_socket('rep') AS s)")
+  if (!isTRUE(opened$ok[[1L]])) stop(opened$error[[1L]] %||% "Failed to open ducknng rep socket", call. = FALSE)
+  sock_id <- as.character(opened$socket_id[[1L]])
+
+  bound <- DBI::dbGetQuery(
+    con,
+    "SELECT s.* FROM (SELECT ducknng_listen_socket(?::UBIGINT, ?, 16777216::UBIGINT, 0::UBIGINT) AS s)",
+    params = list(sock_id, listen)
+  )
+  if (!isTRUE(bound$ok[[1L]])) stop(bound$error[[1L]] %||% "Failed to listen on ducknng socket", call. = FALSE)
+  url <- if (!is.null(bound$url[[1L]]) && nzchar(bound$url[[1L]])) bound$url[[1L]] else listen
+  if (is.function(on_ready)) on_ready(url)
+
+  handled <- 0L
+  while (handled < max_requests) {
+    rec <- DBI::dbGetQuery(
+      con,
+      "SELECT s.* FROM (SELECT ducknng_recv_socket_raw(?::UBIGINT, ?::INTEGER) AS s)",
+      params = list(sock_id, as.integer(timeout_ms))
+    )
+    if (!isTRUE(rec$ok[[1L]])) {
+      if (identical(as.integer(rec$nng_error[[1L]]), 5L)) next
+      stop(rec$error[[1L]] %||% "ducknng_recv_socket_raw failed", call. = FALSE)
+    }
+    req <- tryCatch(
+      jsonlite::fromJSON(rawToChar(rec$payload[[1L]]), simplifyVector = FALSE),
+      error = function(e) list(type = "", name = "")
+    )
+    res <- pi_extension_dispatch(ext, req)
+    body <- as.character(jsonlite::toJSON(res, auto_unbox = TRUE, null = "null"))
+    sent <- DBI::dbGetQuery(
+      con,
+      "SELECT s.* FROM (SELECT ducknng_send_socket_raw(?::UBIGINT, encode(?), 5000::INTEGER) AS s)",
+      params = list(sock_id, body)
+    )
+    if (!isTRUE(sent$ok[[1L]])) stop(sent$error[[1L]] %||% "ducknng_send_socket_raw failed", call. = FALSE)
+    handled <- handled + 1L
+  }
+  invisible(handled)
+}

@@ -4,8 +4,8 @@ import { createModels, type MutableModels, type Provider } from "@earendil-works
 import {
 	Harness, LiveDoc, UsageDoc, createRegistry,
 	type Conversation, type ConversationId, type Cursor, type EntryId, type EntryRecord,
-	type HarnessOptions, type LiveState, type ModelRef, type Registry, type SignalToken,
-	type SubmissionId, type TaskId, type ToolRegistration,
+	type HarnessOptions, type LiveState, type ModelRef, type PromptSection, type Registry,
+	type SignalToken, type SubmissionId, type TaskId, type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { DucknngStorage, type DucknngStorageOptions } from "../storage/ducknng-storage.ts";
 import type { ParkedJobQueue } from "./r-tools.ts";
@@ -18,6 +18,7 @@ export type DurableHostOptions = {
 	providers?: readonly Provider[];
 	model?: string | ModelRef;
 	tools?: readonly ToolRegistration[];
+	sections?: readonly PromptSection[];
 	registry?: Registry;
 	/** Signal definitions used by installed tasks. name identifies the signal kind. */
 	signals?: readonly SignalToken<unknown>[];
@@ -394,7 +395,13 @@ export async function openDurableHost(options: DurableHostOptions = {}): Promise
 		: first ? { provider: first.provider, modelId: options.model ?? first.id } : undefined;
 	if (typeof options.model === "string" && !model) throw new Error("A string model requires a provider; otherwise use { provider, modelId }");
 	const registry = options.registry ?? createRegistry();
-	if (options.tools?.length) registry.install({ name: "durable-host.tools", tools: options.tools });
+	if (options.tools?.length || options.sections?.length) {
+		registry.install({
+			name: "durable-host.extensions",
+			tools: options.tools,
+			sections: options.sections,
+		});
+	}
 	const storage = await DucknngStorage.open(options.path, options.storageOptions);
 	let harness: Harness | undefined;
 	try {

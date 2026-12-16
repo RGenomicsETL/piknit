@@ -187,7 +187,8 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
 
 .pi_durable_agent <- function(url = getOption("piknit.durable.url"), transport = NULL,
                               conversation_id = NULL, document = "console",
-                              label = "ask", model = NULL, tools = NULL, ...) {
+                              label = "ask", model = NULL, tools = NULL,
+                              commands = NULL, ...) {
   if (is.null(transport)) transport <- pi_durable_transport(url)
   if (!is.function(transport)) stop("`transport` must be a function.", call. = FALSE)
   .pi_durable_string(document, "document")
@@ -306,6 +307,16 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
     agent$ask(prompt, on_delta = on_delta, ...)
   }
   agent$slash <- function(command, args = NULL, on_delta = NULL, ...) {
+    clean <- sub("^/+", "", trimws(command))
+    if (!is.null(commands) && clean %in% names(commands)) {
+      cmd <- commands[[clean]]
+      arg_str <- if (is.null(args) || length(args) == 0L) "" else paste(as.character(args), collapse = " ")
+      val <- if (length(formals(cmd$fn)) == 0L) cmd$fn() else cmd$fn(arg_str)
+      text <- .pi_extension_format_value(val)
+      if (!is.null(on_delta) && nzchar(text)) on_delta(text)
+      return(new_pi_reply(if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1L]] else character(0),
+                          prompt = .pi_format_slash(command, args), model = model))
+    }
     agent$ask(.pi_format_slash(command, args), on_delta = on_delta, ...)
   }
   agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {

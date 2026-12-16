@@ -63,6 +63,7 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
   text <- character(0)
   notices <- character(0)
   handled <- FALSE
+  stream_error <- NULL
   deadline <- Sys.time() + timeout
   repeat {
     if (Sys.time() > deadline) break
@@ -92,6 +93,9 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
           break
         }
       }
+      if (identical(ev$type, "message_end") && identical(ev$message$stopReason, "error")) {
+        stream_error <- ev$message$errorMessage %||% "Pi turn failed"
+      }
       if (identical(ev$type, "message_update") &&
           identical(ev$assistantMessageEvent$type, "text_delta")) {
         d <- ev$assistantMessageEvent$delta
@@ -107,7 +111,13 @@ pi_stream <- function(prompt, model = NULL, provider = NULL, extension = NULL,
     }
     if (done) break
   }
-  if (proc$is_alive()) proc$kill()
+  err_out <- paste(proc$read_error_lines(), collapse = "\n")
+  exit_code <- if (proc$is_alive()) { proc$kill(); 0L } else proc$get_exit_status()
+  if (!is.null(stream_error)) stop(stream_error, call. = FALSE)
+  if (!identical(exit_code, 0L) && length(text) == 0L && !handled) {
+    stop("pi --mode rpc failed (exit ", exit_code, ")",
+         if (nzchar(err_out)) paste0(":\n", err_out) else "", call. = FALSE)
+  }
   full <- if (handled && length(text) == 0L) paste(notices, collapse = "\n") else paste(text, collapse = "")
   if (handled && length(text) == 0L && nzchar(full) && !is.null(on_delta)) on_delta(full)
   new_pi_reply(if (nzchar(full)) strsplit(full, "\n", fixed = TRUE)[[1]] else character(0),

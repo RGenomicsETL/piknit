@@ -12,6 +12,7 @@ pi_durable_start(
   dir = NULL,
   timeout = 15,
   tools = NULL,
+  extensions = NULL,
   extra_args = character()
 )
 }
@@ -32,6 +33,10 @@ pi_durable_start(
 \item{tools}{Optional \code{pi_tool} or list of \code{pi_tool} objects from
 \code{\link[=pi_tool]{pi_tool()}}. Registered as proxy tools on the host so model tool calls
 bounce back and execute directly in your live R session.}
+
+\item{extensions}{Optional \code{\link[=pi_extension]{pi_extension()}} or list of \code{\link[=pi_extension]{pi_extension()}}
+objects whose tools, system-prompt sections, and slash commands are
+registered on the host.}
 
 \item{extra_args}{Further command-line arguments for the host, e.g.
 \code{"--faux"} for an offline echo model.}
