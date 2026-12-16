@@ -77,7 +77,7 @@
 </tr>
 <tr>
 <td>
-<code><a href="reference/pi_tool.html">pi_tool()</a></code>, <code><a href="reference/pi_extension.html">pi_extension()</a></code>, <code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code>
+<code><a href="reference/pi_tool.html">pi_tool()</a></code>, <code><a href="reference/pi_extension.html">pi_extension()</a></code>, <code><a href="reference/pi_extension_workspace.html">pi_extension_workspace()</a></code>
 </td>
 <td>Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (<code><a href="reference/pi_image.html">pi_image()</a></code>) for closed-loop vision</td>
 </tr>
@@ -204,9 +204,9 @@
 <span><span class="fu"><a href="reference/pi_durable_stop.html">pi_durable_stop</a></span><span class="op">(</span><span class="va">host</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_r_extension">3. Persistent R workspace, statistics &amp; closed-loop vision (<code>pi_r_extension</code>)<a class="anchor" aria-label="anchor" href="#id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_r_extension"></a>
+<h2 id="id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_extension_workspace">3. Persistent R workspace, statistics &amp; closed-loop vision (<code>pi_extension_workspace</code>)<a class="anchor" aria-label="anchor" href="#id_3-persistent-r-workspace-statistics--closed-loop-vision-pi_extension_workspace"></a>
 </h2>
-<p><code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code> gives Pi a persistent R environment (<code>r_ls</code>, <code>r_eval</code>) for context offloading and a headless graphics device (<code>r_plot</code>) that returns base64 PNG blocks (<code><a href="reference/pi_image.html">pi_image()</a></code>) straight to vision-capable models:</p>
+<p><code><a href="reference/pi_extension_workspace.html">pi_extension_workspace()</a></code> gives Pi a persistent R environment (<code>r_ls</code>, <code>r_eval</code>) for context offloading and a headless graphics device (<code>r_plot</code>) that returns base64 PNG blocks (<code><a href="reference/pi_image.html">pi_image()</a></code>) straight to vision-capable models:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ws</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">globalenv</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
@@ -216,7 +216,7 @@
 <span><span class="va">y</span><span class="op">[</span><span class="fl">25</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">140</span></span>
 <span><span class="va">ws</span><span class="op">$</span><span class="va">assay</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>dose <span class="op">=</span> <span class="va">x</span>, response <span class="op">=</span> <span class="va">y</span>, sample_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"S%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">rext</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_r_extension.html">pi_r_extension</a></span><span class="op">(</span>envir <span class="op">=</span> <span class="va">ws</span>, plot_dir <span class="op">=</span> <span class="st">"man/figures"</span><span class="op">)</span></span>
+<span><span class="va">rext</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_extension_workspace.html">pi_extension_workspace</a></span><span class="op">(</span>envir <span class="op">=</span> <span class="va">ws</span>, plot_dir <span class="op">=</span> <span class="st">"man/figures"</span><span class="op">)</span></span>
 <span><span class="va">vis_host</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>, extensions <span class="op">=</span> <span class="va">rext</span><span class="op">)</span></span>
 <span><span class="va">vis_agent</span> <span class="op">&lt;-</span> <span class="va">vis_host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"README.Rmd"</span><span class="op">)</span></span>
 <span></span>
@@ -274,7 +274,7 @@ Dose-response plot rendered by R and visually inspected by Pi
 </h2>
 <ul>
 <li>
-<code><a href="articles/r-extensions-and-vision.html">vignette("r-extensions-and-vision", package = "piknit")</a></code> — <code><a href="reference/pi_r_extension.html">pi_r_extension()</a></code>, <code><a href="reference/pi_image.html">pi_image()</a></code>, context offloading, closed-loop vision diagnostics, and authoring <code>pi -e</code> extensions in R.</li>
+<code><a href="articles/r-extensions-and-vision.html">vignette("r-extensions-and-vision", package = "piknit")</a></code> — <code><a href="reference/pi_extension_workspace.html">pi_extension_workspace()</a></code>, <code><a href="reference/pi_image.html">pi_image()</a></code>, context offloading, closed-loop vision diagnostics, and authoring <code>pi -e</code> extensions in R.</li>
 <li>
 <code><a href="articles/literate-engines.html">vignette("literate-engines", package = "piknit")</a></code> — <code>{pi}</code>, <code>{pish}</code>, <code>pi_agent(backend = "cli")</code>, <code>files =</code>, and CLI maintenance helpers (<code><a href="reference/pi_cli.html">pi_models()</a></code>, <code><a href="reference/pi_cli.html">pi_install()</a></code>, <code><a href="reference/pi_cli.html">pi_update()</a></code>).</li>
 <li>

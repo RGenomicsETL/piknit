@@ -4,12 +4,12 @@ This vignette is pre-compiled live against `openai-codex/gpt-5.6-sol`.
 It shows how a live R session acts as a persistent compute, statistics,
 and multimodal graphics backend for Pi.
 
-## 1. Context offloading & statistical modeling (`pi_r_extension`)
+## 1. Context offloading & statistical modeling (`pi_extension_workspace`)
 
 Large datasets belong in R memory (or DuckDB), not serialized into
 prompt tokens. Pre-populate an environment and attach it to a durable
 host with
-[`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md):
+[`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md):
 
 ``` r
 
@@ -26,7 +26,7 @@ ws$assay <- data.frame(
   response = response
 )
 
-rext <- pi_r_extension(envir = ws, plot_dir = ".")
+rext <- pi_extension_workspace(envir = ws, plot_dir = ".")
 rext
 #> <pi_extension:r-session>
 #>   Persistent R session for context offloading and closed-loop vision graphics.
@@ -44,7 +44,7 @@ and renders PNG plots directly into its vision context with `r_plot`:
 host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", extensions = rext)
 agent <- host$agent(document = "r-extensions-and-vision.Rmd")
 
-# Local R slash command registered by pi_r_extension()
+# Local R slash command registered by pi_extension_workspace()
 agent$slash("r-ls")
 #> assay: data.frame [60x4]
 

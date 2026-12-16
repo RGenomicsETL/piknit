@@ -11,7 +11,7 @@ Every output below is **evaluated live** against
 |----|----|
 | `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
 | [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md) | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
-| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md), [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md), [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md) | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device ([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)) for closed-loop vision |
+| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md), [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md), [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md) | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device ([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)) for closed-loop vision |
 | [`pi_commands()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_skills()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_slash()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md) | List and invoke installed Pi slash commands, skills, and inspect active RPC state ([`pi_state()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)) |
 | `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
@@ -165,9 +165,9 @@ agent$close()
 pi_durable_stop(host)
 ```
 
-## 3. Persistent R workspace, statistics & closed-loop vision (`pi_r_extension`)
+## 3. Persistent R workspace, statistics & closed-loop vision (`pi_extension_workspace`)
 
-[`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md)
+[`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md)
 gives Pi a persistent R environment (`r_ls`, `r_eval`) for context
 offloading and a headless graphics device (`r_plot`) that returns base64
 PNG blocks
@@ -184,7 +184,7 @@ y <- 2.5 * x + 10 + rnorm(n, sd = 2)
 y[25] <- 140
 ws$assay <- data.frame(dose = x, response = y, sample_id = sprintf("S%02d", seq_len(n)))
 
-rext <- pi_r_extension(envir = ws, plot_dir = "man/figures")
+rext <- pi_extension_workspace(envir = ws, plot_dir = "man/figures")
 vis_host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", extensions = rext)
 vis_agent <- vis_host$agent(document = "README.Rmd")
 
@@ -267,7 +267,7 @@ pi auth check --provider openai-codex --json --no-refresh
 
 - [`vignette("r-extensions-and-vision", package = "piknit")`](https://rgenomicsetl.github.io/piknit/articles/r-extensions-and-vision.md)
   —
-  [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md),
+  [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md),
   [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md),
   context offloading, closed-loop vision diagnostics, and authoring
   `pi -e` extensions in R.
@@ -322,7 +322,7 @@ batching, and R tools.
   : Describe an R tool for a durable agent
 - [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
   : Author a Pi extension in R
-- [`pi_r_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_r_extension.md)
+- [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md)
   : Built-in R session & closed-loop vision extension for Pi
 - [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)
   : Return a multimodal image block from an R tool

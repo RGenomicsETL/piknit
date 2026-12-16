@@ -63,12 +63,12 @@
 acts as a persistent compute, statistics, and multimodal graphics
 backend for Pi.</p>
 <div class="section level2">
-<h2 id="context-offloading-statistical-modeling-pi_r_extension">1. Context offloading &amp; statistical modeling
-(<code>pi_r_extension</code>)<a class="anchor" aria-label="anchor" href="#context-offloading-statistical-modeling-pi_r_extension"></a>
+<h2 id="context-offloading-statistical-modeling-pi_extension_workspace">1. Context offloading &amp; statistical modeling
+(<code>pi_extension_workspace</code>)<a class="anchor" aria-label="anchor" href="#context-offloading-statistical-modeling-pi_extension_workspace"></a>
 </h2>
 <p>Large datasets belong in R memory (or DuckDB), not serialized into
 prompt tokens. Pre-populate an environment and attach it to a durable
-host with <code><a href="../reference/pi_r_extension.html">pi_r_extension()</a></code>:</p>
+host with <code><a href="../reference/pi_extension_workspace.html">pi_extension_workspace()</a></code>:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ws</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">new.env</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/environment.html" class="external-link">globalenv</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
@@ -83,7 +83,7 @@ host with <code><a href="../reference/pi_r_extension.html">pi_r_extension()</a><
 <span>  response <span class="op">=</span> <span class="va">response</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">rext</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_r_extension.html">pi_r_extension</a></span><span class="op">(</span>envir <span class="op">=</span> <span class="va">ws</span>, plot_dir <span class="op">=</span> <span class="st">"."</span><span class="op">)</span></span>
+<span><span class="va">rext</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_extension_workspace.html">pi_extension_workspace</a></span><span class="op">(</span>envir <span class="op">=</span> <span class="va">ws</span>, plot_dir <span class="op">=</span> <span class="st">"."</span><span class="op">)</span></span>
 <span><span class="va">rext</span></span>
 <span><span class="co">#&gt; &lt;pi_extension:r-session&gt;</span></span>
 <span><span class="co">#&gt;   Persistent R session for context offloading and closed-loop vision graphics.</span></span>
@@ -98,7 +98,7 @@ directly into its vision context with <code>r_plot</code>:</p>
 <code class="sourceCode R"><span><span class="va">host</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pi_durable_start.html">pi_durable_start</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span>, extensions <span class="op">=</span> <span class="va">rext</span><span class="op">)</span></span>
 <span><span class="va">agent</span> <span class="op">&lt;-</span> <span class="va">host</span><span class="op">$</span><span class="fu">agent</span><span class="op">(</span>document <span class="op">=</span> <span class="st">"r-extensions-and-vision.Rmd"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Local R slash command registered by pi_r_extension()</span></span>
+<span><span class="co"># Local R slash command registered by pi_extension_workspace()</span></span>
 <span><span class="va">agent</span><span class="op">$</span><span class="fu">slash</span><span class="op">(</span><span class="st">"r-ls"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; assay: data.frame [60x4]</span></span>
 <span></span>
