@@ -30,13 +30,13 @@ pi_ok <- nzchar(Sys.which("pi"))
 Plain command output:
 
 ```{pish}
-printf "piknit %s on %s\n" "0.1.2" "$(uname -s)"
+uname -s
 ```
 
 JSON output is detected and fenced as `json`:
 
-```{pish}
-printf '{"engine":"pish","fail_loud":true,"status":"ok"}\n'
+```{pish, eval = pi_ok}
+pi auth check --provider openai-codex --json --no-refresh
 ```
 
 ## Live agent chunks with `{pi}`
