@@ -142,3 +142,73 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   }
   unlink(pdir, recursive = TRUE)
 }
+
+# Scoped envir + subprocess worker isolation + hard wall-clock timeout tests
+state_env <- new.env(parent = emptyenv())
+state_env$tag <- "scoped-ok"
+ext_scoped <- pi_extension("scoped", tools = tool_add, envir = state_env, worker = "local", timeout = 30)
+expect_identical(ext_scoped$envir$tag, "scoped-ok")
+expect_identical(ext_scoped$worker, "local")
+expect_equal(ext_scoped$timeout, 30)
+
+if (requireNamespace("processx", quietly = TRUE)) {
+  t_pid <- pi_tool(
+    fn = function() Sys.getpid(),
+    name = "get_pid",
+    description = "Return worker PID"
+  )
+  t_slow <- pi_tool(
+    fn = function() { Sys.sleep(5); "late" },
+    name = "slow_op",
+    description = "Sleeps past timeout"
+  )
+  ext_sub <- pi_extension("sub-ext", tools = list(t_pid, t_slow, tool_boom),
+                          worker = "subprocess", timeout = 0.5)
+  pid_res <- pi_extension_dispatch(ext_sub, list(type = "tool", name = "get_pid", params = list()))
+  expect_true(isTRUE(pid_res$ok))
+  expect_false(identical(as.integer(pid_res$text), Sys.getpid()))
+
+  # Error inside subprocess bubbles cleanly
+  err_res <- pi_extension_dispatch(ext_sub, list(type = "tool", name = "r_boom", params = list()))
+  expect_false(isTRUE(err_res$ok))
+  expect_identical(err_res$error, "kaboom from R")
+
+  # Hard wall timeout kills subprocess cleanly
+  to_res <- pi_extension_dispatch(ext_sub, list(type = "tool", name = "slow_op", params = list()))
+  expect_false(isTRUE(to_res$ok))
+  expect_true(grepl("timed out", to_res$error, fixed = TRUE))
+
+  # pi_tool_registry preserves worker & timeout for durable pi_tool_dispatch()
+  reg_sub <- pi_tool_registry(ext_sub$tools)
+  expect_identical(reg_sub$get_pid$worker, "subprocess")
+  d_res <- pi_tool_dispatch(reg_sub, list(name = "get_pid", args = list()))
+  expect_true(isTRUE(d_res$ok))
+  expect_false(identical(as.integer(d_res$value), Sys.getpid()))
+}
+
+# Custom runner function (future/mirai/custom adapter)
+custom_called <- FALSE
+ext_custom <- pi_extension(
+  "custom-worker",
+  tools = tool_add,
+  worker = function(fn, params, timeout) {
+    custom_called <<- TRUE
+    do.call(fn, params)
+  }
+)
+c_res <- pi_extension_dispatch(ext_custom, list(type = "tool", name = "r_add", params = list(a = 5, b = 7)))
+expect_true(custom_called)
+expect_true(isTRUE(c_res$ok))
+expect_identical(c_res$text, "12")
+
+# Session-level execution policy via options(piknit.worker = ...)
+opt_called <- FALSE
+old_opt <- options(piknit.worker = function(fn, params, timeout) {
+  opt_called <<- TRUE
+  do.call(fn, params)
+})
+ext_default <- pi_extension("policy-ext", tools = tool_add)
+p_res <- pi_extension_dispatch(ext_default, list(type = "tool", name = "r_add", params = list(a = 1, b = 2)))
+options(old_opt)
+expect_true(opt_called)
+expect_identical(p_res$text, "3")

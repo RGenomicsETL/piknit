@@ -11,7 +11,10 @@ pi_tool_registry <- function(...) {
     if (!inherits(tool, "pi_tool")) {
       stop("Registry entries must be pi_tool objects.", call. = FALSE)
     }
-    pi_tool(tool$fn, tool$name, tool$description, tool$params, tool$replay)
+    out <- pi_tool(tool$fn, tool$name, tool$description, tool$params, tool$replay)
+    if (!is.null(tool$worker)) out$worker <- tool$worker
+    if (!is.null(tool$timeout)) out$timeout <- tool$timeout
+    out
   })
   tool_names <- vapply(tools, `[[`, character(1), "name")
   if (anyDuplicated(tool_names)) stop("Tool names must be unique.", call. = FALSE)
@@ -32,7 +35,8 @@ pi_tool_dispatch <- function(registry, job) {
     if (!is.list(job$args)) stop("`job$args` must be a list.", call. = FALSE)
     tool <- registry[[job$name]]
     if (is.null(tool)) stop("Unknown R tool: ", job$name, call. = FALSE)
-    val <- do.call(tool$fn, job$args)
+    val <- .pi_exec_fn(tool$fn, job$args, worker = tool$worker,
+                       timeout = tool$timeout %||% 60)
     list(ok = TRUE, value = .pi_tool_value_wire(val))
   }, error = function(e) list(ok = FALSE, error = conditionMessage(e)))
 }

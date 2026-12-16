@@ -9,7 +9,10 @@ pi_extension(
   tools = list(),
   commands = list(),
   sections = list(),
-  description = ""
+  description = "",
+  envir = new.env(parent = emptyenv()),
+  worker = NULL,
+  timeout = 60
 )
 }
 \arguments{
@@ -23,6 +26,19 @@ pi_extension(
 section strings.}
 
 \item{description}{Optional extension description.}
+
+\item{envir}{Scoped state environment owned by this extension (default: a
+fresh empty environment). Tools and commands can store shared state in
+\code{ext$envir} without touching \code{.GlobalEnv}.}
+
+\item{worker}{Optional execution strategy for tool calls (separating \emph{what}
+runs from \emph{how} it runs): \code{NULL} (default, inherits
+\code{getOption("piknit.worker", "local")}), \code{"local"} (in-process),
+\code{"subprocess"} (isolated \code{Rscript} via \code{processx} with hard wall timeout),
+or any runner \verb{function(fn, params, timeout)} (e.g. delegating to
+\code{mirai::daemons()} or \code{future::future()}).}
+
+\item{timeout}{Per-call wall-clock timeout in seconds (default \code{60}).}
 }
 \value{
 A \code{pi_extension} object.

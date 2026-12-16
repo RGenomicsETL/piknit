@@ -37,13 +37,33 @@ pi_command <- function(fn, name, description = "") {
 #' @param sections Named character vector or named list of system-prompt
 #'   section strings.
 #' @param description Optional extension description.
+#' @param envir Scoped state environment owned by this extension (default: a
+#'   fresh empty environment). Tools and commands can store shared state in
+#'   `ext$envir` without touching `.GlobalEnv`.
+#' @param worker Optional execution strategy for tool calls (separating *what*
+#'   runs from *how* it runs): `NULL` (default, inherits
+#'   `getOption("piknit.worker", "local")`), `"local"` (in-process),
+#'   `"subprocess"` (isolated `Rscript` via `processx` with hard wall timeout),
+#'   or any runner `function(fn, params, timeout)` (e.g. delegating to
+#'   `mirai::daemons()` or `future::future()`).
+#' @param timeout Per-call wall-clock timeout in seconds (default `60`).
 #' @return A `pi_extension` object.
 #' @export
 pi_extension <- function(name, tools = list(), commands = list(),
-                         sections = list(), description = "") {
+                         sections = list(), description = "",
+                         envir = new.env(parent = emptyenv()),
+                         worker = NULL,
+                         timeout = 60) {
   .pi_durable_string(name, "name")
   if (!is.character(description) || length(description) != 1L || is.na(description)) {
     stop("`description` must be a single string.", call. = FALSE)
+  }
+  if (!is.environment(envir)) stop("`envir` must be an environment.", call. = FALSE)
+  if (!is.null(worker) && !is.function(worker)) {
+    worker <- match.arg(worker, c("local", "subprocess"))
+  }
+  if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout <= 0) {
+    stop("`timeout` must be a positive number of seconds.", call. = FALSE)
   }
   if (inherits(tools, "pi_tool")) tools <- list(tools)
   if (!is.list(tools)) stop("`tools` must be a pi_tool or list of pi_tool objects.", call. = FALSE)
@@ -51,6 +71,8 @@ pi_extension <- function(name, tools = list(), commands = list(),
   for (tool in tools) {
     if (!inherits(tool, "pi_tool")) stop("Every entry in `tools` must be a pi_tool.", call. = FALSE)
     if (tool$name %in% names(tool_map)) stop("Duplicate tool name in extension: ", tool$name, call. = FALSE)
+    tool$worker <- worker
+    tool$timeout <- timeout
     tool_map[[tool$name]] <- tool
   }
 
@@ -81,7 +103,10 @@ pi_extension <- function(name, tools = list(), commands = list(),
     description = description,
     tools = tool_map,
     commands = cmd_map,
-    sections = sec_map
+    sections = sec_map,
+    envir = envir,
+    worker = worker,
+    timeout = timeout
   ), class = "pi_extension")
 }
 
@@ -89,10 +114,56 @@ pi_extension <- function(name, tools = list(), commands = list(),
 print.pi_extension <- function(x, ...) {
   cat("<pi_extension:", x$name, ">\n", sep = "")
   if (nzchar(x$description)) cat("  ", x$description, "\n", sep = "")
+  w_label <- if (is.null(x$worker)) "default (piknit.worker)" else if (is.function(x$worker)) "<custom runner>" else x$worker
+  cat("  worker:   ", w_label, " (timeout ", x$timeout %||% 60, "s)\n", sep = "")
   cat("  tools:    ", if (length(x$tools)) paste(names(x$tools), collapse = ", ") else "(none)", "\n", sep = "")
   cat("  commands: ", if (length(x$commands)) paste0("/", names(x$commands), collapse = ", ") else "(none)", "\n", sep = "")
   cat("  sections: ", if (length(x$sections)) paste(names(x$sections), collapse = ", ") else "(none)", "\n", sep = "")
   invisible(x)
+}
+
+.pi_exec_fn <- function(fn, params = list(), worker = NULL, timeout = 60) {
+  worker <- worker %||% getOption("piknit.worker", "local")
+  timeout <- timeout %||% 60
+  if (is.function(worker)) {
+    return(worker(fn, params, timeout))
+  }
+  if (identical(worker, "local")) {
+    if (is.finite(timeout)) {
+      setTimeLimit(elapsed = timeout, transient = TRUE)
+      on.exit(setTimeLimit(elapsed = Inf, transient = TRUE), add = TRUE)
+    }
+    return(do.call(fn, params))
+  }
+  if (identical(worker, "subprocess")) {
+    if (!requireNamespace("processx", quietly = TRUE)) {
+      stop("worker = \"subprocess\" needs the 'processx' package.", call. = FALSE)
+    }
+    in_rds <- tempfile("piknit-sub-in-", fileext = ".rds")
+    out_rds <- tempfile("piknit-sub-out-", fileext = ".rds")
+    on.exit(unlink(c(in_rds, out_rds), force = TRUE), add = TRUE)
+    saveRDS(list(fn = fn, params = params), in_rds)
+    expr <- paste(
+      "req <- readRDS(commandArgs(TRUE)[1]);",
+      "res <- tryCatch(list(ok = TRUE, value = do.call(req$fn, req$params)),",
+      "error = function(e) list(ok = FALSE, error = conditionMessage(e)));",
+      "saveRDS(res, commandArgs(TRUE)[2])"
+    )
+    rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+    run <- processx::run(rscript, c("--vanilla", "-e", expr, in_rds, out_rds),
+                         timeout = timeout, error_on_status = FALSE)
+    if (isTRUE(run$timeout)) {
+      stop("Tool subprocess timed out after ", timeout, "s.", call. = FALSE)
+    }
+    if (!file.exists(out_rds)) {
+      stop("Tool subprocess exited with status ", run$status,
+           if (nzchar(run$stderr)) paste0(": ", trimws(run$stderr)) else "", call. = FALSE)
+    }
+    res <- readRDS(out_rds)
+    if (!isTRUE(res$ok)) stop(res$error %||% "Tool subprocess failed", call. = FALSE)
+    return(res$value)
+  }
+  stop("Unknown worker: ", worker, call. = FALSE)
 }
 
 .pi_extension_format_value <- function(value) {
@@ -135,7 +206,8 @@ pi_extension_dispatch <- function(ext, request) {
     params <- request$params %||% list()
     if (!is.list(params)) params <- as.list(params)
     return(tryCatch({
-      val <- do.call(tool$fn, params)
+      val <- .pi_exec_fn(tool$fn, params, worker = tool$worker %||% ext$worker,
+                         timeout = tool$timeout %||% ext$timeout)
       blocks <- .pi_content_blocks(val)
       if (!is.null(blocks)) {
         txt <- paste(vapply(Filter(function(b) identical(b$type, "text"), blocks),
@@ -474,13 +546,22 @@ pi_image <- function(path, caption = NULL, mime_type = NULL) {
 #'   `tempdir()`).
 #' @param max_chars Maximum output characters returned by `r_eval` before
 #'   truncation (default `8000L`).
+#' @param worker Optional execution strategy forwarded to [pi_extension()]
+#'   (`NULL` inherits `getOption("piknit.worker", "local")`, `"local"`,
+#'   `"subprocess"`, or a custom runner `function(fn, params, timeout)`).
+#' @param timeout Per-call timeout in seconds forwarded to [pi_extension()].
 #' @return A [pi_extension()] object (with `envir` and `plot_dir` attached as
 #'   attributes).
 #' @export
 pi_extension_workspace <- function(envir = new.env(parent = globalenv()),
                                    name = "r-session",
                                    plot_dir = tempdir(),
-                                   max_chars = 8000L) {
+                                   max_chars = 8000L,
+                                   worker = NULL,
+                                   timeout = 60) {
+  if (!is.null(worker) && !is.function(worker)) {
+    worker <- match.arg(worker, c("local", "subprocess"))
+  }
   if (!is.environment(envir)) stop("`envir` must be an environment.", call. = FALSE)
   .pi_durable_string(name, "name")
   .pi_durable_string(plot_dir, "plot_dir")
@@ -572,7 +653,10 @@ pi_extension_workspace <- function(envir = new.env(parent = globalenv()),
         "Keep large data frames and fitted models in R memory rather than printing raw rows.",
         "Use `r_plot` whenever visual inspection of distributions, residuals, or outliers helps."
       )
-    )
+    ),
+    envir = envir,
+    worker = worker,
+    timeout = timeout
   )
   attr(ext, "envir") <- envir
   attr(ext, "plot_dir") <- plot_dir

@@ -8,7 +8,9 @@ pi_extension_workspace(
   envir = new.env(parent = globalenv()),
   name = "r-session",
   plot_dir = tempdir(),
-  max_chars = 8000L
+  max_chars = 8000L,
+  worker = NULL,
+  timeout = 60
 )
 }
 \arguments{
@@ -23,6 +25,12 @@ before starting the host to offload large objects from the prompt window.}
 
 \item{max_chars}{Maximum output characters returned by \code{r_eval} before
 truncation (default \code{8000L}).}
+
+\item{worker}{Optional execution strategy forwarded to \code{\link[=pi_extension]{pi_extension()}}
+(\code{NULL} inherits \code{getOption("piknit.worker", "local")}, \code{"local"},
+\code{"subprocess"}, or a custom runner \verb{function(fn, params, timeout)}).}
+
+\item{timeout}{Per-call timeout in seconds forwarded to \code{\link[=pi_extension]{pi_extension()}}.}
 }
 \value{
 A \code{\link[=pi_extension]{pi_extension()}} object (with \code{envir} and \code{plot_dir} attached as
