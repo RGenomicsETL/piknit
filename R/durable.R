@@ -116,6 +116,9 @@ pi_durable_transport <- function(url) {
 #'     `wait(submit(...), on_delta = on_delta)`.
 #'   - `stream(prompt, on_delta = NULL, ...)`: alias for
 #'     `ask(prompt, on_delta = on_delta, ...)`.
+#'   - `classify(state, schema, model = NULL, details = FALSE)`: stateless
+#'     calibrated decision/classifier call reusing [pi_type_object()]
+#'     (`pi_type_enum()`, `pi_type_boolean()`, `pi_type_number()`).
 #'   - `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
 #'     `usage()`, `abort(...)`, `signal(...)`, `steer(...)`, and `close()`.
 #'
@@ -318,6 +321,16 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
                           prompt = .pi_format_slash(command, args), model = model))
     }
     agent$ask(.pi_format_slash(command, args), on_delta = on_delta, ...)
+  }
+  agent$classify <- function(state, schema, model = NULL, details = FALSE) {
+    if (is.character(state) && length(state) == 1L) state <- list(text = state)
+    if (!is.list(state) || is.null(names(state)) || any(!nzchar(names(state)))) {
+      stop("`state` must be a named list or a single character string.", call. = FALSE)
+    }
+    questions <- .pi_schema_to_questions(schema)
+    params <- list(state = state, questions = questions, model = model %||% agent$model)
+    out <- request("classify", params)
+    .pi_format_classification(out, details = details)
   }
   agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {
     .pi_durable_string(name, "name")

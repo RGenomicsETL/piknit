@@ -204,4 +204,78 @@ describe("DurableHost", () => {
 		await host.close();
 		await expect(host.entries()).rejects.toThrow("closed");
 	});
+
+	it("classifies state with a classifier provider and surfaces error stopReason", async () => {
+		const classifierProvider = {
+			id: "mock-decisions",
+			auth: { apiKey: { name: "mock", resolve: async () => ({ auth: { apiKey: "mock-key" } }) } },
+			getModels: () => [],
+			getAllModels: () => [{
+				type: "classifier" as const,
+				id: "dec-1",
+				name: "Mock Decision",
+				api: "pi-decision" as const,
+				provider: "mock-decisions",
+				baseUrl: "http://localhost",
+				reasoning: false,
+				input: ["text" as const],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+				contextWindow: 8192,
+				maxTokens: 256,
+			}],
+			stream: () => { throw new Error("not chat"); },
+			streamSimple: () => { throw new Error("not chat"); },
+			classify: async (model: any, context: any) => {
+				if (context.state?.fail) {
+					return {
+						api: model.api,
+						provider: model.provider,
+						model: model.id,
+						answers: {},
+						stopReason: "error" as const,
+						errorMessage: "mock classifier boom",
+						timestamp: Date.now(),
+					};
+				}
+				return {
+					api: model.api,
+					provider: model.provider,
+					model: model.id,
+					answers: {
+						topic: { type: "choice" as const, choice: "genomics", probabilities: { genomics: 0.91, clinical: 0.09 }, confidence: 0.91 },
+						relevant: { type: "bool" as const, probability: 0.88 },
+						quality: { type: "score" as const, score: 0.82, confidence: 0.79 },
+					},
+					stopReason: "stop" as const,
+					timestamp: Date.now(),
+				};
+			},
+		};
+		const host = await openDurableHost({ providers: [classifierProvider as any] });
+		hosts.push(host);
+		const res = await host.dispatch("classify", {
+			model: "mock-decisions/dec-1",
+			state: { title: "scRNA-seq QC" },
+			questions: {
+				topic: { type: "choice", instructions: "Topic", criteria: { genomics: "genomics", clinical: "clinical" } },
+				relevant: { type: "bool", instructions: "Relevant?", criteria: { true: "Yes", false: "No" } },
+				quality: { type: "score", instructions: "Quality", criteria: ["Quality"] },
+			},
+		}) as any;
+		expect(res.answers.topic.choice).toBe("genomics");
+		expect(res.answers.relevant.probability).toBe(0.88);
+		expect(res.answers.quality.score).toBe(0.82);
+
+		await expect(host.dispatch("classify", {
+			model: "mock-decisions/dec-1",
+			state: { fail: true },
+			questions: { relevant: { type: "bool", instructions: "Relevant?", criteria: { true: "Yes", false: "No" } } },
+		})).rejects.toThrow("mock classifier boom");
+
+		await expect(host.dispatch("classify", {
+			model: "mock-decisions/missing",
+			state: { title: "x" },
+			questions: { relevant: { type: "bool", instructions: "Relevant?", criteria: { true: "Yes", false: "No" } } },
+		})).rejects.toThrow("Classifier model not found");
+	});
 });

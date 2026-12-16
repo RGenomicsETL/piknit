@@ -1,5 +1,6 @@
 import { BACKGROUND_CONTEXT, withCancel } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
+import type { ClassifierApi, ClassifierModel, ClassifierQuestion, ClassifierResult, ImageContent, JsonObject } from "@earendil-works/pi-ai";
 import { createModels, type MutableModels, type Provider } from "@earendil-works/pi-ai/models";
 import {
 	Harness, LiveDoc, UsageDoc, createRegistry,
@@ -49,6 +50,13 @@ export type SignalParams = ConversationParams & {
 	key?: string;
 	payload: JsonValue;
 };
+export type ClassifyParams = {
+	state: JsonObject;
+	questions: Record<string, ClassifierQuestion>;
+	model?: string | ModelRef;
+	provider?: string;
+	images?: ImageContent[];
+};
 export type HostMethodParams = {
 	submit: SubmitParams;
 	wait: WaitParams;
@@ -58,9 +66,10 @@ export type HostMethodParams = {
 	fork: ConversationParams & { atEntryId?: number };
 	entries: ConversationParams & { limit?: number; cursor?: Cursor };
 	usage: ConversationParams;
+	classify: ClassifyParams;
 };
 
-export const DURABLE_HOST_METHODS = ["submit", "wait", "events", "signal", "abort", "fork", "entries", "usage"] as const;
+export const DURABLE_HOST_METHODS = ["submit", "wait", "events", "signal", "abort", "fork", "entries", "usage", "classify"] as const;
 export type HostMethod = typeof DURABLE_HOST_METHODS[number];
 
 function id<T extends number>(value: number, label: string): T {
@@ -94,6 +103,7 @@ function nextLiveDelta(current: string, seen: string): string {
 export class DurableHost {
 	readonly harness: Harness;
 	readonly storage: DucknngStorage;
+	private readonly models: MutableModels;
 	private readonly options: DurableHostOptions;
 	private closing?: Promise<void>;
 	private submissions: Promise<unknown> = Promise.resolve();
@@ -101,10 +111,12 @@ export class DurableHost {
 	constructor(
 		harness: Harness,
 		storage: DucknngStorage,
+		models: MutableModels,
 		options: DurableHostOptions,
 	) {
 		this.harness = harness;
 		this.storage = storage;
+		this.models = models;
 		this.options = options;
 	}
 
@@ -365,6 +377,50 @@ export class DurableHost {
 		return this.harness.snapshot(UsageDoc, conversation.id, BACKGROUND_CONTEXT);
 	}
 
+	async classify(params: ClassifyParams): Promise<ClassifierResult> {
+		if (this.closing) throw new Error("DurableHost is closed");
+		if (!params.state || typeof params.state !== "object" || Array.isArray(params.state)) {
+			throw new TypeError("classify requires a JSON object `state`");
+		}
+		if (!params.questions || typeof params.questions !== "object" || Array.isArray(params.questions) ||
+			Object.keys(params.questions).length === 0) {
+			throw new TypeError("classify requires a non-empty `questions` object");
+		}
+		const rawModel = params.model ?? this.options.model;
+		let providerId = params.provider;
+		let modelId: string | undefined;
+		if (typeof rawModel === "string") {
+			const slash = rawModel.indexOf("/");
+			if (slash > 0 && slash < rawModel.length - 1) {
+				providerId = rawModel.slice(0, slash);
+				modelId = rawModel.slice(slash + 1);
+			} else {
+				modelId = rawModel;
+			}
+		} else if (rawModel && typeof rawModel === "object") {
+			providerId = rawModel.provider;
+			modelId = rawModel.modelId;
+		}
+		let found: ClassifierModel<ClassifierApi> | undefined;
+		if (providerId && modelId) {
+			found = this.models.getModelOfType("classifier", providerId, modelId);
+		} else if (modelId) {
+			found = this.models.getModelsOfType("classifier").find((m) => m.id === modelId);
+		}
+		if (!found) {
+			throw new Error(`Classifier model not found: ${providerId ? `${providerId}/` : ""}${modelId ?? "(none)"}`);
+		}
+		const result = await this.models.classify(found, {
+			state: params.state,
+			questions: params.questions,
+			...(params.images ? { images: params.images } : {}),
+		}, {});
+		if (result.stopReason === "error") {
+			throw new Error(result.errorMessage ?? "Classifier request failed");
+		}
+		return result;
+	}
+
 	/** Transport adapters may expose only these methods, not arbitrary host properties. */
 	dispatch<M extends HostMethod>(method: M, params: HostMethodParams[M]): Promise<unknown> {
 		const handlers: { [K in HostMethod]: (p: HostMethodParams[K]) => Promise<unknown> } = {
@@ -376,6 +432,7 @@ export class DurableHost {
 			fork: (p) => this.fork(p),
 			entries: (p) => this.entries(p),
 			usage: (p) => this.usage(p),
+			classify: (p) => this.classify(p),
 		};
 		const handler = Object.hasOwn(handlers, method) ? handlers[method] : undefined;
 		if (!handler) return Promise.reject(new Error(`Unknown durable host method: ${String(method)}`));
@@ -408,7 +465,7 @@ export async function openDurableHost(options: DurableHostOptions = {}): Promise
 		harness = await Harness.open(storage, { ...options.harnessOptions, models, registry }, BACKGROUND_CONTEXT);
 		await harness.root(BACKGROUND_CONTEXT, { agent: model ? { model } : undefined });
 		harness.resume();
-		return new DurableHost(harness, storage, options);
+		return new DurableHost(harness, storage, models, options);
 	} catch (error) {
 		if (harness) await harness.close(BACKGROUND_CONTEXT);
 		else await storage.close(BACKGROUND_CONTEXT);

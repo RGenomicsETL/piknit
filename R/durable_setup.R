@@ -279,6 +279,11 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
     if (is.null(dots$commands) && !is.null(host$commands)) dots$commands <- host$commands
     do.call(pi_agent, c(list("durable", url = url), dots))
   }
+  host$classify <- function(state, schema, model = host$model, details = FALSE) {
+    ag <- host$agent(model = model)
+    on.exit(ag$close(), add = TRUE)
+    ag$classify(state = state, schema = schema, model = model, details = details)
+  }
   host$stop <- function() pi_durable_stop(host)
   class(host) <- "pi_durable_host"
   host

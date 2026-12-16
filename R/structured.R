@@ -269,3 +269,90 @@ pi_map <- function(agent, prompts, schema = NULL, document = "batch",
   if (length(columns) == 0L) return(data.frame(row.names = seq_along(results)))
   as.data.frame(columns, optional = TRUE, stringsAsFactors = FALSE)
 }
+
+# Convert a pi_type_object() schema (or raw ClassifierQuestion list) to pi-ai
+# ClassifierContext$questions.
+.pi_schema_to_questions <- function(schema) {
+  if (!is.list(schema) || length(schema) == 0L) {
+    stop("`schema` must be a pi_type_object() or a non-empty named list of classifier questions.",
+         call. = FALSE)
+  }
+  if (inherits(schema, "pi_schema") || identical(schema$type, "object")) {
+    props <- schema$properties
+    if (!is.list(props) || length(props) == 0L || is.null(names(props))) {
+      stop("`schema` must be a pi_type_object() with at least one named field.", call. = FALSE)
+    }
+    questions <- list()
+    for (key in names(props)) {
+      p <- props[[key]]
+      desc <- if (is.character(p$description) && length(p$description) == 1L && nzchar(p$description)) {
+        p$description
+      } else {
+        key
+      }
+      if (!is.null(p$enum)) {
+        vals <- as.character(unlist(p$enum, use.names = FALSE))
+        crit <- structure(as.list(vals), names = vals)
+        questions[[key]] <- list(type = "choice", instructions = desc, criteria = crit)
+      } else if (identical(p$type, "boolean")) {
+        questions[[key]] <- list(
+          type = "bool",
+          instructions = desc,
+          criteria = list("true" = "Yes / true", "false" = "No / false")
+        )
+      } else if (p$type %in% c("number", "integer")) {
+        questions[[key]] <- list(type = "score", instructions = desc, criteria = list(desc))
+      } else {
+        stop("Field '", key, "' has type '", p$type %||% "unknown",
+             "'; decision models support pi_type_enum(), pi_type_boolean(), and pi_type_number().",
+             call. = FALSE)
+      }
+    }
+    return(questions)
+  }
+  if (is.null(names(schema)) || any(!nzchar(names(schema)))) {
+    stop("Explicit classifier `schema` must be a named list of questions.", call. = FALSE)
+  }
+  schema
+}
+
+.pi_format_classification <- function(result, details = FALSE) {
+  answers <- result$answers %||% list()
+  if (!isTRUE(details)) {
+    out <- lapply(answers, function(ans) {
+      if (identical(ans$type, "choice")) return(ans$choice)
+      if (identical(ans$type, "bool")) return(isTRUE(ans$probability >= 0.5))
+      if (identical(ans$type, "score")) return(as.numeric(ans$score))
+      ans
+    })
+    attr(out, "pi_classify") <- result
+    return(out)
+  }
+  keys <- names(answers)
+  if (length(keys) == 0L) {
+    return(data.frame(question = character(), type = character(), value = character(),
+                      probability = numeric(), confidence = numeric(),
+                      stringsAsFactors = FALSE))
+  }
+  df <- data.frame(
+    question = keys,
+    type = vapply(answers, function(a) as.character(a$type %||% ""), character(1)),
+    value = vapply(answers, function(a) {
+      if (identical(a$type, "choice")) as.character(a$choice)
+      else if (identical(a$type, "bool")) as.character(isTRUE(a$probability >= 0.5))
+      else if (identical(a$type, "score")) as.character(a$score)
+      else ""
+    }, character(1)),
+    probability = vapply(answers, function(a) {
+      if (identical(a$type, "bool")) as.numeric(a$probability) else NA_real_
+    }, numeric(1)),
+    confidence = vapply(answers, function(a) {
+      if (!is.null(a$confidence)) as.numeric(a$confidence) else NA_real_
+    }, numeric(1)),
+    stringsAsFactors = FALSE
+  )
+  df$probabilities <- I(lapply(answers, function(a) a$probabilities %||% NULL))
+  rownames(df) <- NULL
+  attr(df, "pi_classify") <- result
+  df
+}

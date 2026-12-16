@@ -26,6 +26,9 @@ automatically executing any registered R \code{tools}.
 \code{wait(submit(...), on_delta = on_delta)}.
 \item \code{stream(prompt, on_delta = NULL, ...)}: alias for
 \code{ask(prompt, on_delta = on_delta, ...)}.
+\item \code{classify(state, schema, model = NULL, details = FALSE)}: stateless
+calibrated decision/classifier call reusing \code{\link[=pi_type_object]{pi_type_object()}}
+(\code{pi_type_enum()}, \code{pi_type_boolean()}, \code{pi_type_number()}).
 \item \code{fork(at_entry_id = NULL)}, \code{entries(limit = 100L, cursor = NULL)},
 \code{usage()}, \code{abort(...)}, \code{signal(...)}, \code{steer(...)}, and \code{close()}.
 }

@@ -208,3 +208,58 @@ res_concurrent <- pi_map(async_agent, c("a", "b", "c"), concurrent = TRUE)
 expect_identical(order_log, c("submit", "submit", "submit", "wait", "wait", "wait"))
 expect_equal(length(res_concurrent), 3L)
 async_agent$close()
+
+# Decision / classifier models via agent$classify() reusing pi_type_*()
+cls_schema <- pi_type_object(
+  relevant = pi_type_boolean("Is this about scRNA-seq?"),
+  topic = pi_type_enum(c("genomics", "imaging", "clinical"), "Primary topic"),
+  quality = pi_type_number("Abstract quality")
+)
+qs <- piknit:::.pi_schema_to_questions(cls_schema)
+expect_identical(qs$relevant$type, "bool")
+expect_identical(qs$topic$type, "choice")
+expect_identical(names(qs$topic$criteria), c("genomics", "imaging", "clinical"))
+expect_identical(qs$quality$type, "score")
+
+expect_error(
+  piknit:::.pi_schema_to_questions(pi_type_object(free = pi_type_string("Free text"))),
+  pattern = "decision models support"
+)
+
+got_cls_params <- NULL
+cls_agent <- pi_agent("durable", transport = function(method, params = list()) {
+  if (method == "classify") {
+    got_cls_params <<- params
+    return(list(
+      api = "pi-decision",
+      provider = "mock",
+      model = "dec-1",
+      stopReason = "stop",
+      answers = list(
+        relevant = list(type = "bool", probability = 0.92),
+        topic = list(type = "choice", choice = "genomics",
+                     probabilities = list(genomics = 0.9, imaging = 0.05, clinical = 0.05),
+                     confidence = 0.9),
+        quality = list(type = "score", score = 0.85, confidence = 0.8)
+      )
+    ))
+  }
+  NULL
+})
+
+res_cls <- cls_agent$classify(list(title = "scRNA-seq QC"), schema = cls_schema, model = "mock/dec-1")
+expect_identical(got_cls_params$model, "mock/dec-1")
+expect_identical(got_cls_params$state$title, "scRNA-seq QC")
+expect_true(isTRUE(res_cls$relevant))
+expect_identical(res_cls$topic, "genomics")
+expect_equal(res_cls$quality, 0.85)
+expect_equal(attr(res_cls, "pi_classify")$answers$relevant$probability, 0.92)
+
+res_df <- cls_agent$classify("Single-cell RNA-seq abstract", schema = cls_schema,
+                             model = "mock/dec-1", details = TRUE)
+expect_true(is.data.frame(res_df))
+expect_identical(res_df$question, c("relevant", "topic", "quality"))
+expect_identical(res_df$value, c("TRUE", "genomics", "0.85"))
+expect_equal(res_df$probability[1], 0.92)
+expect_equal(res_df$confidence[2], 0.9)
+cls_agent$close()
