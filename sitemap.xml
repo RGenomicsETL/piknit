@@ -11,6 +11,7 @@
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/index.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_agent.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_ask_structured.html</loc></url>
+<url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_chat.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_cli.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_command.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.html</loc></url>
@@ -35,6 +36,7 @@
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_stream.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_tool.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_tool_dispatch.html</loc></url>
+<url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_tool_from_fn.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_tool_registry.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/pi_tool_reply.html</loc></url>
 <url><loc>https://rgenomicsetl.github.io/piknit/reference/piknit-package.html</loc></url>

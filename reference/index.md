@@ -7,14 +7,22 @@ batching, and R tools.
 
 - [`pi_agent()`](https://rgenomicsetl.github.io/piknit/reference/pi_agent.md)
   : Open a Pi agent client
+
+- [`pi_chat()`](https://rgenomicsetl.github.io/piknit/reference/pi_chat.md)
+  : Interactive Pi chat REPL in the R console
+
 - [`pi_durable_doctor()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_doctor.md)
   : Check the durable host toolchain
+
 - [`pi_durable_setup()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_setup.md)
   : Install the durable host
+
 - [`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md)
   : Start a durable host
+
 - [`pi_durable_stop()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_stop.md)
   : Stop a durable host
+
 - [`pi_type_string()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
   [`pi_type_number()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
   [`pi_type_integer()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
@@ -23,22 +31,36 @@ batching, and R tools.
   [`pi_type_array()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
   [`pi_type_object()`](https://rgenomicsetl.github.io/piknit/reference/pi_schema.md)
   : Describe structured Pi output
+
 - [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md)
   : Ask a Pi agent for a batch of replies
+
 - [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
   : Describe an R tool for a durable agent
+
+- [`pi_tool_from_fn()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_from_fn.md)
+  :
+
+  Build a `pi_tool` automatically from any R function
+
 - [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
   : Author a Pi extension in R
+
 - [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md)
   : Built-in R session & closed-loop vision extension for Pi
+
 - [`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)
   : Return a multimodal image block from an R tool
+
 - [`pi_command()`](https://rgenomicsetl.github.io/piknit/reference/pi_command.md)
   : Define a Pi slash command in R
+
 - [`pi_extension_dispatch()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_dispatch.md)
   : Dispatch one extension request in R
+
 - [`pi_extension_write_shim()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_write_shim.md)
   : Write a Pi CLI extension shim backed by an R ducknng server
+
 - [`pi_extension_serve()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_serve.md)
   : Serve an R-authored Pi extension over ducknng NNG
 
