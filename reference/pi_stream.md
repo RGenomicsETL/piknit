@@ -39,6 +39,7 @@ pi_stream(
   dir = NULL,
   on_delta = function(text) cat(text),
   on_event = NULL,
+  on_ui = NULL,
   pi_bin = .pi_bin()
 )
 ```
@@ -170,7 +171,18 @@ pi_stream(
 - on_event:
 
   Optional function called with every parsed JSON event (a named list),
-  e.g. to react to `message_update` tool calls or `turn_end`.
+  e.g. to react to `message_update` tool calls, `setStatus`, or
+  `turn_end`.
+
+- on_ui:
+
+  Optional handler `function(request)` for interactive Pi extension UI
+  dialogs (`confirm`, `select`, `input`, `editor`). Return a logical for
+  `confirm`, a string for `select`/`input`/`editor`, or `NULL` to
+  cancel. When `NULL`, uses
+  [`utils::askYesNo()`](https://rdrr.io/r/utils/askYesNo.html)/[`utils::menu()`](https://rdrr.io/r/utils/menu.html)/[`readline()`](https://rdrr.io/r/base/readline.html)
+  in interactive R sessions, or replies `cancelled = TRUE`
+  non-interactively so dialogs never stall.
 
 - pi_bin:
 

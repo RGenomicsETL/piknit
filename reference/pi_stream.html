@@ -81,6 +81,7 @@ event. Needs the suggested packages <span class="pkg">processx</span> and <span 
 <span>  dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  on_delta <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">text</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">text</span><span class="op">)</span>,</span>
 <span>  on_event <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  on_ui <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  pi_bin <span class="op">=</span> <span class="fu">.pi_bin</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -210,7 +211,17 @@ live output.</p></dd>
 
 <dt id="arg-on-event">on_event<a class="anchor" aria-label="anchor" href="#arg-on-event"></a></dt>
 <dd><p>Optional function called with every parsed JSON event (a
-named list), e.g. to react to <code>message_update</code> tool calls or <code>turn_end</code>.</p></dd>
+named list), e.g. to react to <code>message_update</code> tool calls, <code>setStatus</code>, or
+<code>turn_end</code>.</p></dd>
+
+
+<dt id="arg-on-ui">on_ui<a class="anchor" aria-label="anchor" href="#arg-on-ui"></a></dt>
+<dd><p>Optional handler <code>function(request)</code> for interactive Pi
+extension UI dialogs (<code>confirm</code>, <code>select</code>, <code>input</code>, <code>editor</code>). Return a
+logical for <code>confirm</code>, a string for <code>select</code>/<code>input</code>/<code>editor</code>, or <code>NULL</code>
+to cancel. When <code>NULL</code>, uses <code><a href="https://rdrr.io/r/utils/askYesNo.html" class="external-link">utils::askYesNo()</a></code>/<code><a href="https://rdrr.io/r/utils/menu.html" class="external-link">utils::menu()</a></code>/<code><a href="https://rdrr.io/r/base/readline.html" class="external-link">readline()</a></code>
+in interactive R sessions, or replies <code>cancelled = TRUE</code> non-interactively
+so dialogs never stall.</p></dd>
 
 
 <dt id="arg-pi-bin">pi_bin<a class="anchor" aria-label="anchor" href="#arg-pi-bin"></a></dt>
