@@ -71,7 +71,7 @@
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
 <blockquote>
-<p>Literate programming combines code and explanatory prose into a human-readable document that can generate both executable software and documentation.</p>
+<p>Literate programming combines code with human-readable explanation in a document organized for understanding.</p>
 </blockquote>
 </div>
 <div class="section level2">
@@ -89,7 +89,7 @@
 </h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/pi_run.html">pi_run</a></span><span class="op">(</span><span class="st">"In one short sentence, what is a coding agent?"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; A coding agent is an AI that autonomously inspects, writes, tests, and improves software.</span></span></code></pre></div>
+<span><span class="co">#&gt; A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="streaming-over---mode-rpc-pi_stream">Streaming over <code>--mode rpc</code> (<code>pi_stream</code>)<a class="anchor" aria-label="anchor" href="#streaming-over---mode-rpc-pi_stream"></a>
@@ -103,7 +103,7 @@
 <span><span class="va">deltas</span></span>
 <span><span class="co">#&gt; [1] 6</span></span>
 <span><span class="va">reply</span></span>
-<span><span class="co">#&gt; Tests ensure documentation stays correct.</span></span></code></pre></div>
+<span><span class="co">#&gt; Tests ensure documentation stays accurate.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="multi-turn-session-memory-pi_session">Multi-turn session memory (<code>pi_session</code>)<a class="anchor" aria-label="anchor" href="#multi-turn-session-memory-pi_session"></a>
@@ -111,7 +111,7 @@
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_session.html">pi_session</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797454156-862390'; creating a new session with that id.</span></span>
+<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797454365-996502'; creating a new session with that id.</span></span>
 <span><span class="co">#&gt; stored.</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; QUARTZ-9</span></span></code></pre></div>
@@ -137,7 +137,7 @@
 <span><span class="co">#&gt; [ OK ] node      24.14.1 at /root/.nvm/versions/node/v24.14.1/bin/node</span></span>
 <span><span class="co">#&gt; [ OK ] pi        /root/bin/pi</span></span>
 <span><span class="co">#&gt; [ OK ] pi auth   openai-codex/gpt-5.6-sol ready</span></span>
-<span><span class="co">#&gt; [FAIL] Rducknng  package not installed</span></span>
+<span><span class="co">#&gt; [ OK ] Rducknng  0.1.2.9000.0.1.2</span></span>
 <span><span class="co">#&gt; [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension</span></span>
 <span><span class="co">#&gt; [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable</span></span></code></pre></div>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">

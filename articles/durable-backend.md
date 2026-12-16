@@ -168,7 +168,7 @@ agent$usage()
 # Forking creates a new conversation handle without mutating the parent branch.
 parent_id <- agent$conversation_id
 agent$fork()
-#> <environment: 0x555ec5ff65a0>
+#> <environment: 0x62371c731ce0>
 #> attr(,"class")
 #> [1] "pi_durable_agent"
 c(parent = parent_id, fork = agent$conversation_id)

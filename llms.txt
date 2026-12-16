@@ -29,9 +29,8 @@ weaves the real reply in as a blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming combines code and explanatory prose into a
-> human-readable document that can generate both executable software and
-> documentation.
+> Literate programming combines code with human-readable explanation in
+> a document organized for understanding.
 
 ## 2. Fail-loud `{pish}` engine
 
@@ -53,7 +52,7 @@ pi auth check --provider openai-codex --json --no-refresh
 ``` r
 
 pi_run("In one short sentence, what is a coding agent?")
-#> A coding agent is an AI that autonomously inspects, writes, tests, and improves software.
+#> A coding agent is an AI that autonomously inspects, writes, tests, and fixes code.
 ```
 
 ### Streaming over `--mode rpc` (`pi_stream`)
@@ -68,7 +67,7 @@ reply <- pi_stream(
 deltas
 #> [1] 6
 reply
-#> Tests ensure documentation stays correct.
+#> Tests ensure documentation stays accurate.
 ```
 
 ### Multi-turn session memory (`pi_session`)
@@ -77,7 +76,7 @@ reply
 
 s <- pi_session()
 s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> Warning: No project session found with id 'piknit-1797454156-862390'; creating a new session with that id.
+#> Warning: No project session found with id 'piknit-1797454365-996502'; creating a new session with that id.
 #> stored.
 s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
@@ -118,7 +117,7 @@ pi_durable_doctor()
 #> [ OK ] node      24.14.1 at /root/.nvm/versions/node/v24.14.1/bin/node
 #> [ OK ] pi        /root/bin/pi
 #> [ OK ] pi auth   openai-codex/gpt-5.6-sol ready
-#> [FAIL] Rducknng  package not installed
+#> [ OK ] Rducknng  0.1.2.9000.0.1.2
 #> [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension
 #> [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable
 ```
