@@ -71,7 +71,7 @@
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="st">'pi'</span> <span class="at">--model</span> <span class="st">'openai-codex/gpt-5.6-sol'</span> <span class="at">--no-session</span> <span class="at">-p</span> <span class="dt">\</span></span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="st">'In one sentence, what is literate programming?'</span></span></code></pre></div>
 <blockquote>
-<p>Literate programming combines code with human-readable explanation in a narrative that generates executable software.</p>
+<p>Literate programming combines code and explanatory prose into a human-readable document that can generate both executable software and documentation.</p>
 </blockquote>
 </div>
 <div class="section level2">
@@ -103,7 +103,7 @@
 <span><span class="va">deltas</span></span>
 <span><span class="co">#&gt; [1] 6</span></span>
 <span><span class="va">reply</span></span>
-<span><span class="co">#&gt; To ensure instructions stay correct.</span></span></code></pre></div>
+<span><span class="co">#&gt; Tests ensure documentation stays correct.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="multi-turn-session-memory-pi_session">Multi-turn session memory (<code>pi_session</code>)<a class="anchor" aria-label="anchor" href="#multi-turn-session-memory-pi_session"></a>
@@ -111,7 +111,7 @@
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_session.html">pi_session</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"Remember the codeword QUARTZ-9. Reply with only: stored."</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797450375-835759'; creating a new session with that id.</span></span>
+<span><span class="co">#&gt; Warning: No project session found with id 'piknit-1797454156-862390'; creating a new session with that id.</span></span>
 <span><span class="co">#&gt; stored.</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="fu">ask</span><span class="op">(</span><span class="st">"What codeword did I ask you to remember? Reply with the codeword only."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; QUARTZ-9</span></span></code></pre></div>
@@ -120,93 +120,41 @@
 <div class="section level2">
 <h2 id="id_4-durable-backend-earendil-workspi-durable--duckdb">4. Durable backend (<code>@earendil-works/pi-durable</code> + DuckDB)<a class="anchor" aria-label="anchor" href="#id_4-durable-backend-earendil-workspi-durable--duckdb"></a>
 </h2>
-<p>For literate rendering, <strong>durable execution</strong> is the target architecture:</p>
+<p>For literate rendering and batch extraction, <strong>durable execution</strong> gives you:</p>
 <ul>
 <li>
-<strong>Idempotent chunks</strong>: <code><a href="reference/pi_durable_request_id.html">pi_durable_request_id()</a></code> hashes <code>(document, label, prompt, model)</code> so re-rendering after a crash returns the stored answer instead of paying twice.</li>
+<strong>Idempotent turns</strong>: <code><a href="reference/pi_durable_request_id.html">pi_durable_request_id()</a></code> hashes <code>(document, label, prompt, model)</code> so re-rendering or resuming an interrupted <code><a href="reference/pi_map.html">pi_map()</a></code> replays completed items from DuckDB instead of paying twice.</li>
 <li>
-<strong>Parked R tools</strong>: <code>pi_tool(..., replay = c("safe", "unsafe"))</code> declares explicit replay semantics for R tools.</li>
+<strong>Structured output &amp; batching</strong>: <code>pi_type_*</code> JSON Schema builders, <code><a href="reference/pi_ask_structured.html">pi_ask_structured()</a></code>, and resumable <code><a href="reference/pi_map.html">pi_map()</a></code> returning typed R lists and data frames.</li>
 <li>
-<strong>Plain DuckDB tables</strong>: <code>inst/node/piknit-durable</code> implements <code>@earendil-works/pi-durable</code>’s 17-method <code>Storage</code> interface directly on DuckDB (<code>DucknngStorage</code>, passing 97/97 <code>registerStorageConformance</code> tests including close/reopen after every commit), <code>DurableHost</code>, <code>openDurableEndpoint()</code> (NNG JSON-RPC over <code>ducknng</code>), and <code>createPiAuth()</code> delegating to <code>pi auth</code>.</li>
+<strong>Parked R tools</strong>: <code>pi_tool(..., replay = c("safe", "unsafe"))</code> with <code><a href="reference/pi_tool_registry.html">pi_tool_registry()</a></code>, <code><a href="reference/pi_tool_dispatch.html">pi_tool_dispatch()</a></code>, and <code><a href="reference/pi_tool_reply.html">pi_tool_reply()</a></code>.</li>
+<li>
+<strong>Host lifecycle from R</strong>: <code><a href="reference/pi_durable_doctor.html">pi_durable_doctor()</a></code>, <code><a href="reference/pi_durable_setup.html">pi_durable_setup()</a></code>, <code><a href="reference/pi_durable_start.html">pi_durable_start()</a></code>, and <code><a href="reference/pi_durable_stop.html">pi_durable_stop()</a></code>.</li>
 </ul>
-<div class="section level3">
-<h3 id="live-duckdb-durable-round-trip-idempotency--reopen">Live DuckDB durable round-trip (idempotency + reopen)<a class="anchor" aria-label="anchor" href="#live-duckdb-durable-round-trip-idempotency--reopen"></a>
-</h3>
-<p>Runs <code>openDurableHost()</code> against a temporary file-backed DuckDB database with <code>pi-ai</code>’s offline <code>faux</code> provider, submits the same <code>requestId</code> twice, closes and reopens the database, and queries the DuckDB tables directly:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">script</span> <span class="op">&lt;-</span> <span class="st">'</span></span>
-<span><span class="st">import { mkdtemp, rm } from "node:fs/promises";</span></span>
-<span><span class="st">import { tmpdir } from "node:os";</span></span>
-<span><span class="st">import { join } from "node:path";</span></span>
-<span><span class="st">import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";</span></span>
-<span><span class="st">import { openDurableHost } from "./src/index.ts";</span></span>
-<span><span class="st"></span></span>
-<span><span class="st">const dir = await mkdtemp(join(tmpdir(), "piknit-readme-"));</span></span>
-<span><span class="st">const db = join(dir, "durable.duckdb");</span></span>
-<span><span class="st">try {</span></span>
-<span><span class="st">  const faux = fauxProvider({ provider: "faux", models: [{ id: "m1" }] });</span></span>
-<span><span class="st">  faux.setResponses([fauxAssistantMessage("Cached durable answer from DuckDB.")]);</span></span>
-<span><span class="st"></span></span>
-<span><span class="st">  const h1 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });</span></span>
-<span><span class="st">  const reqId = "piknit-readme-chunk-1";</span></span>
-<span><span class="st">  const first = await h1.submit({ prompt: "Summarize results", requestId: reqId });</span></span>
-<span><span class="st">  const waited = await h1.wait({ submissionId: first.submissionId });</span></span>
-<span><span class="st">  const replay = await h1.submit({ prompt: "Summarize results", requestId: reqId });</span></span>
-<span><span class="st">  await h1.close();</span></span>
-<span><span class="st"></span></span>
-<span><span class="st">  const h2 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });</span></span>
-<span><span class="st">  const afterReopen = await h2.submit({ prompt: "Summarize results", requestId: reqId });</span></span>
-<span><span class="st">  const reader = await h2.storage.duckdbConnection.runAndReadAll(`</span></span>
-<span><span class="st">    SELECT</span></span>
-<span><span class="st">      (SELECT COUNT(*) FROM durable_conversations) AS conversations,</span></span>
-<span><span class="st">      (SELECT COUNT(*) FROM durable_entries) AS entries,</span></span>
-<span><span class="st">      (SELECT COUNT(*) FROM durable_submissions) AS submissions</span></span>
-<span><span class="st">  `);</span></span>
-<span><span class="st">  const [counts] = reader.getRowObjects();</span></span>
-<span><span class="st">  console.log(JSON.stringify({</span></span>
-<span><span class="st">    reply: waited.reply,</span></span>
-<span><span class="st">    same_submission_on_replay: first.submissionId === replay.submissionId,</span></span>
-<span><span class="st">    same_submission_after_reopen: first.submissionId === afterReopen.submissionId,</span></span>
-<span><span class="st">    conversations: Number(counts.conversations),</span></span>
-<span><span class="st">    entries: Number(counts.entries),</span></span>
-<span><span class="st">    submissions: Number(counts.submissions)</span></span>
-<span><span class="st">  }));</span></span>
-<span><span class="st">  await h2.close();</span></span>
-<span><span class="st">} finally {</span></span>
-<span><span class="st">  await rm(dir, { recursive: true, force: true });</span></span>
-<span><span class="st">}</span></span>
-<span><span class="st">'</span></span>
-<span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/eval.html" class="external-link">local</a></span><span class="op">(</span><span class="op">{</span></span>
-<span>  <span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="st">"inst/node/piknit-durable"</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/getwd.html" class="external-link">setwd</a></span><span class="op">(</span><span class="va">old</span><span class="op">)</span>, add <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2</a></span><span class="op">(</span><span class="st">"node"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"--input-type=module"</span><span class="op">)</span>, input <span class="op">=</span> <span class="va">script</span>, stdout <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"status"</span><span class="op">)</span> <span class="op">!=</span> <span class="fl">0L</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="st">"Durable node check failed"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">out</span>, collapse <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;                                reply same_submission_on_replay</span></span>
-<span><span class="co">#&gt; 1 Cached durable answer from DuckDB.                      TRUE</span></span>
-<span><span class="co">#&gt;   same_submission_after_reopen conversations entries submissions</span></span>
-<span><span class="co">#&gt; 1                         TRUE             1       2           1</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="live-r-durable-client">Live R durable client<a class="anchor" aria-label="anchor" href="#live-r-durable-client"></a>
-</h3>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/pi_durable_doctor.html">pi_durable_doctor</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;pi_durable_doctor&gt; /usr/local/lib/R/site-library/piknit/node/piknit-durable </span></span>
+<span><span class="co">#&gt; [ OK ] node      24.14.1 at /root/.nvm/versions/node/v24.14.1/bin/node</span></span>
+<span><span class="co">#&gt; [ OK ] pi        /root/bin/pi</span></span>
+<span><span class="co">#&gt; [ OK ] pi auth   openai-codex/gpt-5.6-sol ready</span></span>
+<span><span class="co">#&gt; [FAIL] Rducknng  package not installed</span></span>
+<span><span class="co">#&gt; [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension</span></span>
+<span><span class="co">#&gt; [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable</span></span></code></pre></div>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">req_id</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_durable_request_id.html">pi_durable_request_id</a></span><span class="op">(</span><span class="st">"README.Rmd"</span>, <span class="st">"summary"</span>, <span class="st">"Summarize the run"</span>, model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span><span class="op">)</span></span>
-<span><span class="va">tool</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_tool.html">pi_tool</a></span><span class="op">(</span></span>
-<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>,</span>
-<span>  name <span class="op">=</span> <span class="st">"r_mean"</span>,</span>
-<span>  description <span class="op">=</span> <span class="st">"Compute the arithmetic mean of a numeric vector"</span>,</span>
-<span>  replay <span class="op">=</span> <span class="st">"safe"</span></span>
+<code class="sourceCode R"><span><span class="va">schema</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_object</a></span><span class="op">(</span></span>
+<span>  language <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_string</a></span><span class="op">(</span><span class="st">"Programming language"</span><span class="op">)</span>,</span>
+<span>  paradigm <span class="op">=</span> <span class="fu"><a href="reference/pi_schema.html">pi_type_enum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"literate"</span>, <span class="st">"imperative"</span>, <span class="st">"functional"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>request_id <span class="op">=</span> <span class="va">req_id</span>, tool_name <span class="op">=</span> <span class="va">tool</span><span class="op">$</span><span class="va">name</span>, replay <span class="op">=</span> <span class="va">tool</span><span class="op">$</span><span class="va">replay</span><span class="op">)</span></span>
-<span><span class="co">#&gt;                                request_id </span></span>
-<span><span class="co">#&gt; "piknit-181811c1139558fdb29235bc0dc7155a" </span></span>
-<span><span class="co">#&gt;                                 tool_name </span></span>
-<span><span class="co">#&gt;                                  "r_mean" </span></span>
-<span><span class="co">#&gt;                                    replay </span></span>
-<span><span class="co">#&gt;                                    "safe"</span></span></code></pre></div>
-</div>
+<span></span>
+<span><span class="co"># Deterministic chunk request id + R tool declaration</span></span>
+<span><span class="fu"><a href="reference/pi_durable_request_id.html">pi_durable_request_id</a></span><span class="op">(</span><span class="st">"README.Rmd"</span>, <span class="st">"summary"</span>, <span class="st">"Classify piknit"</span>, model <span class="op">=</span> <span class="st">"openai-codex/gpt-5.6-sol"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "piknit-7533dd814041cfda765e22df1067c639"</span></span>
+<span><span class="fu"><a href="reference/pi_parse_structured.html">pi_parse_structured</a></span><span class="op">(</span><span class="st">'{"language":"R","paradigm":"literate"}'</span>, <span class="va">schema</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $language</span></span>
+<span><span class="co">#&gt; [1] "R"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $paradigm</span></span>
+<span><span class="co">#&gt; [1] "literate"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="vignettes">Vignettes<a class="anchor" aria-label="anchor" href="#vignettes"></a>

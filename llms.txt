@@ -29,8 +29,9 @@ weaves the real reply in as a blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming combines code with human-readable explanation in
-> a narrative that generates executable software.
+> Literate programming combines code and explanatory prose into a
+> human-readable document that can generate both executable software and
+> documentation.
 
 ## 2. Fail-loud `{pish}` engine
 
@@ -67,7 +68,7 @@ reply <- pi_stream(
 deltas
 #> [1] 6
 reply
-#> To ensure instructions stay correct.
+#> Tests ensure documentation stays correct.
 ```
 
 ### Multi-turn session memory (`pi_session`)
@@ -76,7 +77,7 @@ reply
 
 s <- pi_session()
 s$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> Warning: No project session found with id 'piknit-1797450375-835759'; creating a new session with that id.
+#> Warning: No project session found with id 'piknit-1797454156-862390'; creating a new session with that id.
 #> stored.
 s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
@@ -84,104 +85,60 @@ s$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 
 ## 4. Durable backend (`@earendil-works/pi-durable` + DuckDB)
 
-For literate rendering, **durable execution** is the target
-architecture:
+For literate rendering and batch extraction, **durable execution** gives
+you:
 
-- **Idempotent chunks**:
+- **Idempotent turns**:
   [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md)
-  hashes `(document, label, prompt, model)` so re-rendering after a
-  crash returns the stored answer instead of paying twice.
-- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))`
-  declares explicit replay semantics for R tools.
-- **Plain DuckDB tables**: `inst/node/piknit-durable` implements
-  `@earendil-works/pi-durable`’s 17-method `Storage` interface directly
-  on DuckDB (`DucknngStorage`, passing 97/97
-  `registerStorageConformance` tests including close/reopen after every
-  commit), `DurableHost`, `openDurableEndpoint()` (NNG JSON-RPC over
-  `ducknng`), and `createPiAuth()` delegating to `pi auth`.
-
-### Live DuckDB durable round-trip (idempotency + reopen)
-
-Runs `openDurableHost()` against a temporary file-backed DuckDB database
-with `pi-ai`’s offline `faux` provider, submits the same `requestId`
-twice, closes and reopens the database, and queries the DuckDB tables
-directly:
+  hashes `(document, label, prompt, model)` so re-rendering or resuming
+  an interrupted
+  [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+  replays completed items from DuckDB instead of paying twice.
+- **Structured output & batching**: `pi_type_*` JSON Schema builders,
+  [`pi_ask_structured()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_ask_structured.md),
+  and resumable
+  [`pi_map()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_map.md)
+  returning typed R lists and data frames.
+- **Parked R tools**: `pi_tool(..., replay = c("safe", "unsafe"))` with
+  [`pi_tool_registry()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_registry.md),
+  [`pi_tool_dispatch()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_dispatch.md),
+  and
+  [`pi_tool_reply()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_tool_reply.md).
+- **Host lifecycle from R**:
+  [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md),
+  [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md),
+  [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md),
+  and
+  [`pi_durable_stop()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.md).
 
 ``` r
 
-script <- '
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-import { openDurableHost } from "./src/index.ts";
-
-const dir = await mkdtemp(join(tmpdir(), "piknit-readme-"));
-const db = join(dir, "durable.duckdb");
-try {
-  const faux = fauxProvider({ provider: "faux", models: [{ id: "m1" }] });
-  faux.setResponses([fauxAssistantMessage("Cached durable answer from DuckDB.")]);
-
-  const h1 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
-  const reqId = "piknit-readme-chunk-1";
-  const first = await h1.submit({ prompt: "Summarize results", requestId: reqId });
-  const waited = await h1.wait({ submissionId: first.submissionId });
-  const replay = await h1.submit({ prompt: "Summarize results", requestId: reqId });
-  await h1.close();
-
-  const h2 = await openDurableHost({ path: db, provider: faux.provider, model: "m1" });
-  const afterReopen = await h2.submit({ prompt: "Summarize results", requestId: reqId });
-  const reader = await h2.storage.duckdbConnection.runAndReadAll(`
-    SELECT
-      (SELECT COUNT(*) FROM durable_conversations) AS conversations,
-      (SELECT COUNT(*) FROM durable_entries) AS entries,
-      (SELECT COUNT(*) FROM durable_submissions) AS submissions
-  `);
-  const [counts] = reader.getRowObjects();
-  console.log(JSON.stringify({
-    reply: waited.reply,
-    same_submission_on_replay: first.submissionId === replay.submissionId,
-    same_submission_after_reopen: first.submissionId === afterReopen.submissionId,
-    conversations: Number(counts.conversations),
-    entries: Number(counts.entries),
-    submissions: Number(counts.submissions)
-  }));
-  await h2.close();
-} finally {
-  await rm(dir, { recursive: true, force: true });
-}
-'
-out <- local({
-  old <- setwd("inst/node/piknit-durable")
-  on.exit(setwd(old), add = TRUE)
-  system2("node", c("--input-type=module"), input = script, stdout = TRUE)
-})
-if (!is.null(attr(out, "status")) && attr(out, "status") != 0L) stop("Durable node check failed")
-as.data.frame(jsonlite::fromJSON(paste(out, collapse = "\n")))
-#>                                reply same_submission_on_replay
-#> 1 Cached durable answer from DuckDB.                      TRUE
-#>   same_submission_after_reopen conversations entries submissions
-#> 1                         TRUE             1       2           1
+pi_durable_doctor()
+#> <pi_durable_doctor> /usr/local/lib/R/site-library/piknit/node/piknit-durable 
+#> [ OK ] node      24.14.1 at /root/.nvm/versions/node/v24.14.1/bin/node
+#> [ OK ] pi        /root/bin/pi
+#> [ OK ] pi auth   openai-codex/gpt-5.6-sol ready
+#> [FAIL] Rducknng  package not installed
+#> [ OK ] ducknng   /root/pi-ducknng/vendor/ducknng/build/release/ducknng.duckdb_extension
+#> [ OK ] node deps /usr/local/lib/R/site-library/piknit/node/piknit-durable
 ```
 
-### Live R durable client
-
 ``` r
 
-req_id <- pi_durable_request_id("README.Rmd", "summary", "Summarize the run", model = "openai-codex/gpt-5.6-sol")
-tool <- pi_tool(
-  fn = function(x) mean(x),
-  name = "r_mean",
-  description = "Compute the arithmetic mean of a numeric vector",
-  replay = "safe"
+schema <- pi_type_object(
+  language = pi_type_string("Programming language"),
+  paradigm = pi_type_enum(c("literate", "imperative", "functional"))
 )
-c(request_id = req_id, tool_name = tool$name, replay = tool$replay)
-#>                                request_id 
-#> "piknit-181811c1139558fdb29235bc0dc7155a" 
-#>                                 tool_name 
-#>                                  "r_mean" 
-#>                                    replay 
-#>                                    "safe"
+
+# Deterministic chunk request id + R tool declaration
+pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
+#> [1] "piknit-7533dd814041cfda765e22df1067c639"
+pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
+#> $language
+#> [1] "R"
+#> 
+#> $paradigm
+#> [1] "literate"
 ```
 
 ## Vignettes
@@ -216,11 +173,19 @@ session.
 
 ## Durable backend
 
-Idempotent turns, parked R tools, and DuckDB-backed persistence over
+Idempotent turns, host lifecycle, and DuckDB-backed persistence over
 pi-durable.
 
 - [`pi_agent()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_agent.md)
   : Open a Pi agent client
+- [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md)
+  : Check the durable host toolchain
+- [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md)
+  : Install the durable host
+- [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md)
+  : Start a durable host
+- [`pi_durable_stop()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.md)
+  : Stop a durable host
 - [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md)
   : Identify a durable document turn
 - [`pi_durable_transport()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_transport.md)

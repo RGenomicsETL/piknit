@@ -14,11 +14,19 @@ session.
 
 ## Durable backend
 
-Idempotent turns, parked R tools, and DuckDB-backed persistence over
+Idempotent turns, host lifecycle, and DuckDB-backed persistence over
 pi-durable.
 
 - [`pi_agent()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_agent.md)
   : Open a Pi agent client
+- [`pi_durable_doctor()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.md)
+  : Check the durable host toolchain
+- [`pi_durable_setup()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.md)
+  : Install the durable host
+- [`pi_durable_start()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.md)
+  : Start a durable host
+- [`pi_durable_stop()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.md)
+  : Stop a durable host
 - [`pi_durable_request_id()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.md)
   : Identify a durable document turn
 - [`pi_durable_transport()`](https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_transport.md)

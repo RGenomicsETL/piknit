@@ -66,6 +66,7 @@ the <code>pi</code> knitr engine is built on; call it directly for scripting.</p
 <span>  session_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  agent_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  approve <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  files <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  extra_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  timeout <span class="op">=</span> <span class="fl">300</span>,</span>
 <span>  dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -167,6 +168,11 @@ prompt (<code>--append-system-prompt</code>).</p></dd>
 <dt id="arg-approve">approve<a class="anchor" aria-label="anchor" href="#arg-approve"></a></dt>
 <dd><p>Optional logical: <code>TRUE</code> passes <code>--approve</code>, <code>FALSE</code> passes
 <code>--no-approve</code>.</p></dd>
+
+
+<dt id="arg-files">files<a class="anchor" aria-label="anchor" href="#arg-files"></a></dt>
+<dd><p>Optional character vector of files to attach to the prompt
+(text or images), passed as Pi's positional <code>@path</code> arguments.</p></dd>
 
 
 <dt id="arg-extra-args">extra_args<a class="anchor" aria-label="anchor" href="#arg-extra-args"></a></dt>

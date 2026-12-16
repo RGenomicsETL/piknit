@@ -10,7 +10,11 @@
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_agent.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_ask_structured.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_cli.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_doctor.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_request_id.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_setup.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_start.html</loc></url>
+<url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_stop.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_durable_transport.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_map.html</loc></url>
 <url><loc>https://sounkou-bioinfo.github.io/piknit/reference/pi_parse_structured.html</loc></url>

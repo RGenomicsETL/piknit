@@ -231,7 +231,7 @@ idempotent <code>requestId</code> deduplication, <code>fork()</code>,
 <span><span class="co"># Forking creates a new conversation handle without mutating the parent branch.</span></span>
 <span><span class="va">parent_id</span> <span class="op">&lt;-</span> <span class="va">agent</span><span class="op">$</span><span class="va">conversation_id</span></span>
 <span><span class="va">agent</span><span class="op">$</span><span class="fu">fork</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;environment: 0x5c03780e7da8&gt;</span></span>
+<span><span class="co">#&gt; &lt;environment: 0x555ec5ff65a0&gt;</span></span>
 <span><span class="co">#&gt; attr(,"class")</span></span>
 <span><span class="co">#&gt; [1] "pi_durable_agent"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>parent <span class="op">=</span> <span class="va">parent_id</span>, fork <span class="op">=</span> <span class="va">agent</span><span class="op">$</span><span class="va">conversation_id</span><span class="op">)</span></span>

@@ -33,6 +33,7 @@ pi_stream(
   session_dir = NULL,
   agent_dir = NULL,
   approve = NULL,
+  files = NULL,
   extra_args = character(),
   timeout = 300,
   dir = NULL,
@@ -137,6 +138,11 @@ pi_stream(
 
   Optional logical: `TRUE` passes `--approve`, `FALSE` passes
   `--no-approve`.
+
+- files:
+
+  Optional character vector of files to attach to the prompt (text or
+  images), passed as Pi's positional `@path` arguments.
 
 - extra_args:
 
