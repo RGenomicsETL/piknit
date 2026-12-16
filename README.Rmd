@@ -7,6 +7,8 @@ output: github_document
 # piknit <img src="man/figures/logo.png" align="right" height="139" alt="piknit hex sticker" />
 
 <!-- badges: start -->
+[![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![R-universe](https://rgenomicsetl.r-universe.dev/badges/piknit)](https://rgenomicsetl.r-universe.dev/piknit)
 [![License: GPL v2+](https://img.shields.io/badge/License-GPL%20v2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 <!-- badges: end -->
 
