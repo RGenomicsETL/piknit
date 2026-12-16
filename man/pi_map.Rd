@@ -10,6 +10,7 @@ pi_map(
   schema = NULL,
   document = "batch",
   label_prefix = "item",
+  concurrent = TRUE,
   ...
 )
 }
@@ -24,7 +25,11 @@ pi_map(
 
 \item{label_prefix}{Prefix for item labels, followed by \code{-} and the item index.}
 
-\item{...}{Arguments passed to \code{agent$ask()}, including an optional \code{model}.}
+\item{concurrent}{When \code{TRUE} (default) and \code{agent} supports non-blocking
+\code{submit()}/\code{wait()}, submit all prompts upfront before waiting for results.}
+
+\item{...}{Arguments passed to \code{agent$submit()} / \code{agent$ask()}, including an
+optional \code{model}.}
 }
 \value{
 A list of \link{pi_reply} objects or structured results. Object schemas

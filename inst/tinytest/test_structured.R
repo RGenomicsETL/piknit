@@ -181,3 +181,30 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   expect_identical(pi_map(scalar_agent, c("one", "two"), string), list("Ada", "Ada"))
   expect_error(pi_ask_structured(scalar_agent, "one", object), pattern = "expected object")
 }
+
+# Non-blocking submit/wait and concurrent pi_map submit all prompts before waiting.
+order_log <- character()
+seq_id <- 0L
+async_agent <- pi_agent(transport = function(method, params) {
+  order_log <<- c(order_log, method)
+  if (method == "submit") {
+    seq_id <<- seq_id + 1L
+    return(list(conversationId = 1L, submissionId = seq_id))
+  }
+  if (method == "wait") {
+    return(list(status = "done", reply = paste0("reply-", params$submissionId)))
+  }
+  NULL
+})
+h1 <- async_agent$submit("first")
+h2 <- async_agent$submit("second")
+expect_inherits(h1, "pi_submission")
+expect_identical(as.character(async_agent$wait(h2)), "reply-2")
+expect_identical(as.character(async_agent$wait(h1)), "reply-1")
+expect_identical(order_log, c("submit", "submit", "wait", "wait"))
+
+order_log <- character()
+res_concurrent <- pi_map(async_agent, c("a", "b", "c"), concurrent = TRUE)
+expect_identical(order_log, c("submit", "submit", "submit", "wait", "wait", "wait"))
+expect_equal(length(res_concurrent), 3L)
+async_agent$close()

@@ -179,7 +179,7 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     if (closed) stop("The durable agent is closed.", call. = FALSE)
     transport(method, params)
   }
-  submit <- function(prompt, request_id = NULL, ...) {
+  agent$submit <- function(prompt, request_id = NULL, ...) {
     .pi_durable_string(prompt, "prompt")
     params <- utils::modifyList(defaults, list(...))
     turn_model <- params$model %||% model
@@ -196,7 +196,12 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     agent$task_id <- out$taskId
     agent$submission_id <- out$submissionId
     if (is.null(agent$submission_id)) stop("submit did not return a submissionId.", call. = FALSE)
-    turn_model
+    structure(list(
+      conversation_id = agent$conversation_id,
+      submission_id = agent$submission_id,
+      prompt = prompt,
+      model = turn_model
+    ), class = "pi_submission")
   }
   reply <- function(out, prompt, model) {
     if (isTRUE(out$status %in% c("failed", "aborted", "cancelled"))) {
@@ -207,10 +212,13 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     lines <- if (nzchar(text)) strsplit(text, "\n", fixed = TRUE)[[1L]] else ""
     new_pi_reply(lines, prompt = prompt, model = out$model %||% model)
   }
-  wait_turn <- function() {
+  wait_turn <- function(conversation_id = agent$conversation_id,
+                        submission_id = agent$submission_id,
+                        timeout_ms = NULL) {
     repeat {
-      out <- request("wait", list(conversationId = agent$conversation_id,
-                                  submissionId = agent$submission_id))
+      params <- list(conversationId = conversation_id, submissionId = submission_id)
+      if (!is.null(timeout_ms)) params$timeoutMs <- timeout_ms
+      out <- request("wait", params)
       if (!identical(out$status, "tool_call")) return(out)
       if (is.null(tool_registry)) {
         stop("Model invoked R tool '", out$job$name,
@@ -220,9 +228,15 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
       pi_tool_reply(agent, out$job, res)
     }
   }
+  agent$wait <- function(handle = NULL, timeout_ms = NULL) {
+    cid <- if (is.list(handle)) handle$conversation_id %||% agent$conversation_id else agent$conversation_id
+    sid <- if (is.list(handle)) handle$submission_id else handle %||% agent$submission_id
+    prompt <- if (is.list(handle)) handle$prompt else NULL
+    turn_model <- if (is.list(handle)) handle$model else model
+    reply(wait_turn(cid, sid, timeout_ms = timeout_ms), prompt, turn_model)
+  }
   agent$ask <- function(prompt, request_id = NULL, ...) {
-    turn_model <- submit(prompt, request_id, ...)
-    reply(wait_turn(), prompt, turn_model)
+    agent$wait(agent$submit(prompt, request_id = request_id, ...))
   }
   agent$stream <- function(prompt, on_delta = NULL, ...) {
     if (is.null(on_delta)) return(agent$ask(prompt, ...))
@@ -232,10 +246,9 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     # Establish a boundary so callbacks contain only this submission's text.
     prior <- request("events", list(conversationId = agent$conversation_id, sinceSeq = 0L))
     since <- if (length(prior) > 0L) max(vapply(prior, function(event) event$seq, numeric(1))) else 0L
-    turn_model <- submit(prompt, ...)
-    out <- request("wait", list(conversationId = agent$conversation_id,
-                                submissionId = agent$submission_id))
-    events <- request("events", list(conversationId = agent$conversation_id, sinceSeq = since))
+    handle <- agent$submit(prompt, ...)
+    out <- wait_turn(handle$conversation_id, handle$submission_id)
+    events <- request("events", list(conversationId = handle$conversation_id, sinceSeq = since))
     for (event in events) {
       for (message in event$entry$model) {
         if (!identical(message$role, "assistant")) next
@@ -244,7 +257,7 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
         }
       }
     }
-    reply(out, prompt, turn_model)
+    reply(out, prompt, handle$model)
   }
   agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {
     .pi_durable_string(name, "name")

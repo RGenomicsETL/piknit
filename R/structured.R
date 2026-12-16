@@ -204,13 +204,16 @@ pi_ask_structured <- function(agent, prompt, schema, request_id = NULL, ...) {
 #' @param schema Optional structured output schema.
 #' @param document Document identifier for durable request ids.
 #' @param label_prefix Prefix for item labels, followed by `-` and the item index.
-#' @param ... Arguments passed to `agent$ask()`, including an optional `model`.
+#' @param concurrent When `TRUE` (default) and `agent` supports non-blocking
+#'   `submit()`/`wait()`, submit all prompts upfront before waiting for results.
+#' @param ... Arguments passed to `agent$submit()` / `agent$ask()`, including an
+#'   optional `model`.
 #' @return A list of [pi_reply] objects or structured results. Object schemas
 #'   with scalar properties produce a data frame, with `NA` for absent optional
 #'   properties. Results with unspecified extra properties remain a list.
 #' @export
 pi_map <- function(agent, prompts, schema = NULL, document = "batch",
-                   label_prefix = "item", ...) {
+                   label_prefix = "item", concurrent = TRUE, ...) {
   if (!is.character(prompts) || anyNA(prompts) || any(!nzchar(prompts))) {
     stop("`prompts` must be a character vector of non-empty strings.", call. = FALSE)
   }
@@ -225,12 +228,34 @@ pi_map <- function(agent, prompts, schema = NULL, document = "batch",
   if (is.null(model) && inherits(agent, "pi_durable_agent")) {
     model <- environment(agent$ask)$model
   }
-  results <- lapply(seq_along(prompts), function(i) {
-    prompt <- prompts[[i]]
-    id <- pi_durable_request_id(document, paste0(label_prefix, "-", i), prompt, model)
-    if (is.null(schema)) return(agent$ask(prompt, request_id = id, ...))
-    pi_ask_structured(agent, prompt, schema, request_id = id, ...)
-  })
+  use_async <- isTRUE(concurrent) && is.function(agent$submit) && is.function(agent$wait)
+  if (use_async) {
+    instructions <- if (!is.null(schema)) {
+      if (!requireNamespace("jsonlite", quietly = TRUE)) {
+        stop("pi_map() with `schema` needs the 'jsonlite' package.", call. = FALSE)
+      }
+      jsonlite::toJSON(unclass(schema), auto_unbox = TRUE)
+    }
+    handles <- lapply(seq_along(prompts), function(i) {
+      raw_prompt <- prompts[[i]]
+      id <- pi_durable_request_id(document, paste0(label_prefix, "-", i), raw_prompt, model)
+      send <- if (is.null(schema)) raw_prompt else {
+        paste0(raw_prompt, "\n\nReturn only JSON matching this JSON Schema:\n", instructions)
+      }
+      agent$submit(send, request_id = id, ...)
+    })
+    results <- lapply(handles, function(h) {
+      out <- agent$wait(h)
+      if (is.null(schema)) out else pi_parse_structured(out, schema)
+    })
+  } else {
+    results <- lapply(seq_along(prompts), function(i) {
+      prompt <- prompts[[i]]
+      id <- pi_durable_request_id(document, paste0(label_prefix, "-", i), prompt, model)
+      if (is.null(schema)) return(agent$ask(prompt, request_id = id, ...))
+      pi_ask_structured(agent, prompt, schema, request_id = id, ...)
+    })
+  }
   if (is.null(schema) || schema$type != "object") return(results)
   scalar <- vapply(schema$properties, function(property) {
     property$type %in% c("string", "number", "integer", "boolean")
