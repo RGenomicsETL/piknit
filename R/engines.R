@@ -94,7 +94,8 @@
     stop("`agent` must be a pi_durable_agent for durable chunks.", call. = FALSE)
   }
   out <- agent$ask(prompt, request_id = request_id, model = model)
-  header <- paste0("``` text\npi durable --model ", shQuote(model), "\n```\n\n")
+  model_flag <- if (!is.null(model)) paste0(" --model ", shQuote(model)) else ""
+  header <- paste0("``` text\npi durable", model_flag, "\n```\n\n")
   reply <- paste0("> ", gsub("\n", "\n> ", paste(out, collapse = "\n")))
   knitr::asis_output(paste0(header, reply, "\n"))
 }
@@ -102,6 +103,9 @@
 # The `pish` engine: run a shell command fail-loud, JSON-fence JSON output.
 .pish_engine <- function(options) {
   cmd <- paste(options$code, collapse = " ")
+  if (identical(options$eval, FALSE)) {
+    return(knitr::asis_output(paste0("``` sh\n", cmd, "\n```\n")))
+  }
   out <- suppressWarnings(system(paste(cmd, "2>&1"), intern = TRUE))
   status <- attr(out, "status")
   txt <- paste(out, collapse = "\n")

@@ -1,8 +1,8 @@
 ---
-title: "Literate Agent Engines: {pi} and {pish}"
+title: "Literate Agent Engines: pi and pish"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Literate Agent Engines: {pi} and {pish}}
+  %\VignetteIndexEntry{Literate Agent Engines: pi and pish}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

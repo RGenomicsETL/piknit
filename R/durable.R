@@ -234,11 +234,13 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
     }
     reply(out, prompt, turn_model)
   }
-  agent$signal <- function(name, payload = list(), task_id = NULL) {
+  agent$signal <- function(name, payload = list(), task_id = NULL, key = NULL) {
     .pi_durable_string(name, "name")
     if (!is.list(payload)) stop("`payload` must be a list.", call. = FALSE)
-    request("signal", list(conversationId = agent$conversation_id,
-                           taskId = task_id %||% agent$task_id, name = name, payload = payload))
+    params <- list(conversationId = agent$conversation_id,
+                   taskId = task_id %||% agent$task_id, name = name, payload = payload)
+    if (!is.null(key)) params$key <- key
+    request("signal", params)
   }
   agent$steer <- function(prompt, ...) {
     .pi_durable_string(prompt, "prompt")

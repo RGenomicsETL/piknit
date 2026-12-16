@@ -14,7 +14,7 @@ and turn document rendering into an executable integration test.**
 
 Every block below is **evaluated live** when this README renders: live
 Pi turns, live RPC streaming, multi-turn memory recall, fail-loud shell
-checks, and a real DuckDB-backed durable round-trip.
+checks, and a DuckDB-backed durable round-trip.
 
 ## Install
 

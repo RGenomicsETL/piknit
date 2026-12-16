@@ -19,9 +19,26 @@ reference:
     desc: Idempotent turns, parked R tools, and DuckDB-backed persistence over pi-durable.
     contents:
       - pi_agent
-      - pi_tool
       - pi_durable_request_id
       - pi_durable_transport
+  - title: Structured output & durable batch
+    desc: Schema-validated JSON extraction and resumable durable fan-out.
+    contents:
+      - pi_schema
+      - pi_parse_structured
+      - pi_ask_structured
+      - pi_map
+  - title: Parked R tools
+    desc: Declare, register, dispatch, and signal results for R tools.
+    contents:
+      - pi_tool
+      - pi_tool_registry
+      - pi_tool_dispatch
+      - pi_tool_reply
+  - title: Pi CLI maintenance
+    desc: Thin wrappers for installing extensions/skills, updating Pi, listing models, and checking auth.
+    contents:
+      - pi_cli
   - title: The reply object
     desc: The classed value an agent turn returns.
     contents:
