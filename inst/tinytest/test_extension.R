@@ -88,3 +88,43 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   unlink(c(shim_path, fake_ext), force = TRUE)
   unlink(fake_dir, recursive = TRUE, force = TRUE)
 }
+
+# pi_image() and pi_r_extension() tests
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  ws <- new.env(parent = globalenv())
+  ws$df <- data.frame(x = 1:10, y = (1:10) * 2)
+  pdir <- tempfile("piknit-plots-")
+  rext <- pi_r_extension(envir = ws, plot_dir = pdir)
+  expect_true(inherits(rext, "pi_extension"))
+  expect_identical(names(rext$tools), c("r_ls", "r_eval", "r_plot"))
+  expect_identical(names(rext$commands), "r-ls")
+
+  ls_res <- pi_extension_dispatch(rext, list(type = "tool", name = "r_ls", params = list()))
+  expect_true(isTRUE(ls_res$ok))
+  expect_true(grepl("df: data.frame \\[10x2\\]", ls_res$text))
+
+  ev_res <- pi_extension_dispatch(rext, list(type = "tool", name = "r_eval",
+                                             params = list(code = "fit <- lm(y ~ x, data = df); coef(fit)[['x']]")))
+  expect_true(isTRUE(ev_res$ok))
+  expect_true(grepl("2", ev_res$text, fixed = TRUE))
+  expect_true(exists("fit", envir = ws, inherits = FALSE))
+
+  if (capabilities("png")) {
+    pl_res <- pi_extension_dispatch(rext, list(type = "tool", name = "r_plot",
+                                               params = list(code = "plot(df$x, df$y)", filename = "scatter.png")))
+    expect_true(isTRUE(pl_res$ok))
+    expect_true(file.exists(file.path(pdir, "scatter.png")))
+    expect_true(is.list(pl_res$content))
+    expect_identical(pl_res$content[[2L]]$type, "image")
+    expect_identical(pl_res$content[[2L]]$mimeType, "image/png")
+    expect_true(nzchar(pl_res$content[[2L]]$data))
+
+    # Durable pi_tool_dispatch wire format carries __piknit_content
+    reg <- pi_tool_registry(rext$tools)
+    wired <- pi_tool_dispatch(reg, list(name = "r_plot", args = list(code = "plot(1:3)")))
+    expect_true(isTRUE(wired$ok))
+    expect_true(is.list(wired$value[["__piknit_content"]]))
+    expect_identical(wired$value[["__piknit_content"]][[2L]]$type, "image")
+  }
+  unlink(pdir, recursive = TRUE)
+}

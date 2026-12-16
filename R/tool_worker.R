@@ -32,7 +32,8 @@ pi_tool_dispatch <- function(registry, job) {
     if (!is.list(job$args)) stop("`job$args` must be a list.", call. = FALSE)
     tool <- registry[[job$name]]
     if (is.null(tool)) stop("Unknown R tool: ", job$name, call. = FALSE)
-    list(ok = TRUE, value = do.call(tool$fn, job$args))
+    val <- do.call(tool$fn, job$args)
+    list(ok = TRUE, value = .pi_tool_value_wire(val))
   }, error = function(e) list(ok = FALSE, error = conditionMessage(e)))
 }
 

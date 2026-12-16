@@ -136,6 +136,10 @@ pi_extension_dispatch <- function(ext, request) {
     if (!is.list(params)) params <- as.list(params)
     return(tryCatch({
       val <- do.call(tool$fn, params)
+      if (inherits(val, "pi_image")) {
+        blocks <- .pi_image_blocks(val)
+        return(list(ok = TRUE, text = val$caption %||% val$path %||% "", content = blocks, error = NULL))
+      }
       list(ok = TRUE, text = .pi_extension_format_value(val), error = NULL)
     }, error = function(e) {
       list(ok = FALSE, text = "", error = conditionMessage(e))
@@ -257,9 +261,10 @@ pi_extension_write_shim <- function(ext, url,
     "      description: tool.description,",
     "      parameters: tool.parameters,",
     "      async execute(_toolCallId: string, params: unknown) {",
-    '        const res = await callR({ type: "tool", name: tool.name, params: params ?? {} });',
+    '        const res = await callR({ type: "tool", name: tool.name, params: params ?? {} }) as any;',
     '        if (!res.ok) throw new Error(res.error ?? `R tool ${tool.name} failed`);',
-    '        return { content: [{ type: "text", text: res.text ?? "" }], details: res };',
+    '        const content = Array.isArray(res.content) ? res.content : [{ type: "text", text: res.text ?? "" }];',
+    "        return { content, details: res };",
     "      },",
     "    });",
     "  }",
@@ -366,4 +371,193 @@ pi_extension_serve <- function(ext, listen = NULL, timeout_ms = 250L,
     handled <- handled + 1L
   }
   invisible(handled)
+}
+
+#' Return a multimodal image block from an R tool
+#'
+#' Encodes an image file (`png`, `jpg`/`jpeg`, `webp`, `gif`) as a base64
+#' multimodal image block so vision-capable Pi models receive the rendered
+#' image directly inside a tool result.
+#'
+#' @param path Path to an existing image file.
+#' @param caption Optional text caption included alongside the image block.
+#' @param mime_type Optional MIME type (inferred from `path` extension when
+#'   `NULL`).
+#' @return A `pi_image` object.
+#' @export
+pi_image <- function(path, caption = NULL, mime_type = NULL) {
+  .pi_durable_string(path, "path")
+  if (!file.exists(path)) stop("Image file does not exist: ", path, call. = FALSE)
+  if (!requireNamespace("jsonlite", quietly = TRUE)) {
+    stop("pi_image() needs the 'jsonlite' package for base64 encoding.", call. = FALSE)
+  }
+  if (is.null(mime_type)) {
+    ext <- tolower(tools::file_ext(path))
+    mime_type <- switch(ext,
+      png = "image/png",
+      jpg = "image/jpeg",
+      jpeg = "image/jpeg",
+      webp = "image/webp",
+      gif = "image/gif",
+      "image/png"
+    )
+  }
+  .pi_durable_string(mime_type, "mime_type")
+  raw_bytes <- readBin(path, what = "raw", n = file.info(path)$size)
+  b64 <- gsub("\n", "", jsonlite::base64_enc(raw_bytes), fixed = TRUE)
+  structure(list(
+    type = "image",
+    data = b64,
+    mimeType = mime_type,
+    path = normalizePath(path, winslash = "/", mustWork = TRUE),
+    caption = caption
+  ), class = "pi_image")
+}
+
+.pi_image_blocks <- function(img) {
+  blocks <- list()
+  if (is.character(img$caption) && length(img$caption) == 1L && nzchar(img$caption)) {
+    blocks[[length(blocks) + 1L]] <- list(type = "text", text = img$caption)
+  }
+  blocks[[length(blocks) + 1L]] <- list(type = "image", data = img$data, mimeType = img$mimeType)
+  blocks
+}
+
+.pi_tool_value_wire <- function(val) {
+  if (inherits(val, "pi_image")) {
+    return(list("__piknit_content" = .pi_image_blocks(val)))
+  }
+  val
+}
+
+.pi_env_summary <- function(envir) {
+  objs <- ls(envir = envir, all.names = FALSE)
+  if (length(objs) == 0L) return("(workspace is empty)")
+  lines <- vapply(objs, function(nm) {
+    obj <- get(nm, envir = envir, inherits = FALSE)
+    cls <- paste(class(obj), collapse = "/")
+    dims <- if (!is.null(dim(obj))) paste(dim(obj), collapse = "x") else as.character(length(obj))
+    sprintf("%s: %s [%s]", nm, cls, dims)
+  }, character(1))
+  paste(lines, collapse = "\n")
+}
+
+#' Built-in R session & closed-loop vision extension for Pi
+#'
+#' Creates a ready-to-use [pi_extension()] that exposes a persistent R
+#' workspace (`envir`) to Pi for context offloading (`r_ls`, `r_eval`) and
+#' closed-loop visual inspection (`r_plot`, returning a [pi_image()] PNG block
+#' directly to vision-capable models), plus a `/r-ls` slash command.
+#'
+#' @param envir Persistent R environment shared across tool calls (default: a
+#'   fresh child of `globalenv()`). Pre-populate it with data frames or models
+#'   before starting the host to offload large objects from the prompt window.
+#' @param name Extension name (default `"r-session"`).
+#' @param plot_dir Directory where `r_plot` saves rendered PNGs (default
+#'   `tempdir()`).
+#' @param max_chars Maximum output characters returned by `r_eval` before
+#'   truncation (default `8000L`).
+#' @return A [pi_extension()] object (with `envir` and `plot_dir` attached as
+#'   attributes).
+#' @export
+pi_r_extension <- function(envir = new.env(parent = globalenv()),
+                           name = "r-session",
+                           plot_dir = tempdir(),
+                           max_chars = 8000L) {
+  if (!is.environment(envir)) stop("`envir` must be an environment.", call. = FALSE)
+  .pi_durable_string(name, "name")
+  .pi_durable_string(plot_dir, "plot_dir")
+  dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+  plot_counter <- 0L
+
+  t_ls <- pi_tool(
+    fn = function() .pi_env_summary(envir),
+    name = "r_ls",
+    description = "List objects in the persistent R workspace with their class and dimensions.",
+    params = pi_type_object()
+  )
+
+  t_eval <- pi_tool(
+    fn = function(code) {
+      .pi_durable_string(code, "code")
+      exprs <- parse(text = code)
+      val <- NULL
+      printed <- utils::capture.output({
+        for (e in exprs) {
+          res <- withVisible(eval(e, envir = envir))
+          val <- res$value
+          if (res$visible) print(val)
+        }
+      })
+      out <- paste(printed, collapse = "\n")
+      if (!nzchar(out)) out <- paste0("OK (returned ", paste(class(val), collapse = "/"), ")")
+      if (nchar(out) > max_chars) {
+        out <- paste0(substr(out, 1L, max_chars), "\n... [truncated]")
+      }
+      out
+    },
+    name = "r_eval",
+    description = "Evaluate R code in the persistent workspace. Assign objects to keep them in memory across turns.",
+    params = pi_type_object(code = pi_type_string("R code to evaluate")),
+    replay = "unsafe"
+  )
+
+  t_plot <- pi_tool(
+    fn = function(code, filename = NULL, width = 720, height = 480, res = 110) {
+      .pi_durable_string(code, "code")
+      plot_counter <<- plot_counter + 1L
+      fname <- if (is.character(filename) && length(filename) == 1L && nzchar(filename)) {
+        basename(filename)
+      } else {
+        sprintf("r-plot-%02d.png", plot_counter)
+      }
+      if (!grepl("\\.png$", fname, ignore.case = TRUE)) fname <- paste0(fname, ".png")
+      path <- file.path(plot_dir, fname)
+      grDevices::png(filename = path, width = as.numeric(width), height = as.numeric(height), res = as.numeric(res))
+      dev_id <- grDevices::dev.cur()
+      on.exit(if (dev_id %in% grDevices::dev.list()) grDevices::dev.off(dev_id), add = TRUE)
+      exprs <- parse(text = code)
+      for (e in exprs) {
+        res_ev <- withVisible(eval(e, envir = envir))
+        if (res_ev$visible && inherits(res_ev$value, c("gg", "ggplot", "trellis"))) {
+          print(res_ev$value)
+        }
+      }
+      grDevices::dev.off(dev_id)
+      pi_image(path, caption = paste0("Rendered R plot saved to ", path))
+    },
+    name = "r_plot",
+    description = "Render an R plot (base R or ggplot2) to PNG in the persistent workspace and return the image for visual inspection.",
+    params = pi_type_object(
+      code = pi_type_string("R plotting code to execute"),
+      filename = pi_type_string("Optional PNG filename"),
+      width = pi_type_number("Image width in pixels (default 720)"),
+      height = pi_type_number("Image height in pixels (default 480)"),
+      .required = "code"
+    ),
+    replay = "unsafe"
+  )
+
+  c_ls <- pi_command(
+    fn = function(args = "") .pi_env_summary(envir),
+    name = "r-ls",
+    description = "List objects in the persistent R workspace"
+  )
+
+  ext <- pi_extension(
+    name = name,
+    description = "Persistent R session for context offloading and closed-loop vision graphics.",
+    tools = list(t_ls, t_eval, t_plot),
+    commands = c_ls,
+    sections = c(
+      r_session = paste(
+        "You have a persistent R session (`r_ls`, `r_eval`, `r_plot`).",
+        "Keep large data frames and fitted models in R memory rather than printing raw rows.",
+        "Use `r_plot` whenever visual inspection of distributions, residuals, or outliers helps."
+      )
+    )
+  )
+  attr(ext, "envir") <- envir
+  attr(ext, "plot_dir") <- plot_dir
+  ext
 }

@@ -117,6 +117,13 @@ export function createParkedRTool(spec: {
 			const received = await api.readSignal(signal, callKey, context);
 			if (received?.kind === "value") {
 				const result = received.value;
+				if (result.ok && result.value && typeof result.value === "object" && !Array.isArray(result.value) &&
+					Array.isArray((result.value as Record<string, unknown>).__piknit_content)) {
+					return {
+						output: (result.value as Record<string, unknown>).__piknit_content as never,
+						isError: false,
+					};
+				}
 				return {
 					output: [{ type: "text", text: result.ok ? JSON.stringify(result.value) : result.error }],
 					isError: !result.ok,

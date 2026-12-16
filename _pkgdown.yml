@@ -8,6 +8,7 @@ articles:
       - literate-engines
       - durable-execution
       - structured-and-batch
+      - r-extensions-and-vision
 
 reference:
   - title: Agent & durable workflow
@@ -23,6 +24,8 @@ reference:
       - pi_map
       - pi_tool
       - pi_extension
+      - pi_r_extension
+      - pi_image
       - pi_command
       - pi_extension_dispatch
       - pi_extension_write_shim

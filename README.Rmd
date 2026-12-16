@@ -20,7 +20,7 @@ Every output below is **evaluated live** against `openai-codex/gpt-5.6-sol` when
 | --- | --- |
 | `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
 | `pi_map()` | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
-| `pi_tool()` | Register live R functions as agent tools — Pi bounces tool calls back into your running R session |
+| `pi_tool()`, `pi_extension()`, `pi_r_extension()` | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device (`pi_image()`) for closed-loop vision |
 | `pi_commands()`, `pi_skills()`, `pi_slash()` | List and invoke installed Pi slash commands, skills, and inspect active RPC state (`pi_state()`) |
 | `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
@@ -128,9 +128,41 @@ agent$close()
 pi_durable_stop(host)
 ```
 
-## 3. Live R functions as agent tools (`pi_tool`)
+## 3. Persistent R workspace, statistics & closed-loop vision (`pi_r_extension`)
 
-Pass `pi_tool()` objects to `pi_durable_start(tools = ...)`. Pi exposes them to the model as native tools and bounces every tool call straight back into your live R session during `ask()` / `wait()`:
+`pi_r_extension()` gives Pi a persistent R environment (`r_ls`, `r_eval`) for context offloading and a headless graphics device (`r_plot`) that returns base64 PNG blocks (`pi_image()`) straight to vision-capable models:
+
+```{r r-vision-stats, eval = durable_ok}
+ws <- new.env(parent = globalenv())
+set.seed(42)
+n <- 40
+x <- seq(1, 20, length.out = n)
+y <- 2.5 * x + 10 + rnorm(n, sd = 2)
+y[25] <- 140
+ws$assay <- data.frame(dose = x, response = y, sample_id = sprintf("S%02d", seq_len(n)))
+
+rext <- pi_r_extension(envir = ws, plot_dir = "man/figures")
+vis_host <- pi_durable_start(model = "openai-codex/gpt-5.6-sol", extensions = rext)
+vis_agent <- vis_host$agent(document = "README.Rmd")
+
+vis_agent$ask(paste(
+  "Inspect the workspace with r_ls, fit lm(response ~ dose, data = assay) with r_eval,",
+  "and draw a scatter plot with the OLS fit line using r_plot(filename = 'readme-vision.png').",
+  "Look at the rendered plot image and report in two sentences: (1) R-squared and slope,",
+  "(2) the visual anomaly and which sample_id causes it."
+))
+
+vis_agent$ask(paste(
+  "Refit the OLS model excluding that outlier in r_eval and report the new R-squared and slope in one sentence."
+))
+
+vis_agent$close()
+pi_durable_stop(vis_host)
+```
+
+![Dose-response plot rendered by R and visually inspected by Pi](man/figures/readme-vision.png)
+
+For custom R tools, pass `pi_tool()` or `pi_extension()` directly to `pi_durable_start()`:
 
 ```{r r-tools, eval = durable_ok}
 r_secret_formula <- pi_tool(
@@ -166,6 +198,7 @@ pi auth check --provider openai-codex --json --no-refresh
 
 ## Vignettes
 
+- `vignette("r-extensions-and-vision", package = "piknit")` — `pi_r_extension()`, `pi_image()`, context offloading, closed-loop vision diagnostics, and authoring `pi -e` extensions in R.
 - `vignette("literate-engines", package = "piknit")` — `{pi}`, `{pish}`, `pi_agent(backend = "cli")`, `files =`, and CLI maintenance helpers (`pi_models()`, `pi_install()`, `pi_update()`).
 - `vignette("durable-execution", package = "piknit")` — `pi_durable_start()`, DuckDB persistence, idempotent `requestId`s, `fork()`, `entries()`, `usage()`, and crash/reopen recovery.
 - `vignette("structured-and-batch", package = "piknit")` — `pi_type_*()` schemas, structured `ask()`, and resumable `pi_map()` batches.
