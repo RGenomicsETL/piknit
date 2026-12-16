@@ -119,6 +119,15 @@ pi_durable_transport <- function(url) {
 #'   - `classify(state, schema, model = NULL, details = FALSE)`: stateless
 #'     calibrated decision/classifier call reusing [pi_type_object()]
 #'     (`pi_type_enum()`, `pi_type_boolean()`, `pi_type_number()`).
+#'   - `configure(model = NULL, thinking = NULL, instructions = NULL, max_turns = NULL, compaction = NULL)`:
+#'     update agent settings (including mid-turn model/thinking switches and
+#'     auto-compaction settings).
+#'   - `compact(instructions = NULL)`: trigger manual context compaction.
+#'   - `reset(handoff = NULL)`: start a fresh context with optional handoff text.
+#'   - `rename(name)`, `sessions(limit = 100L, cursor = NULL)`, and
+#'     `resume(session = NULL)`: name, list, and resume persisted durable
+#'     conversations by name, numeric ID, or most recent (`NULL`). Also works
+#'     via `agent$slash("resume", ...)`.
 #'   - `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
 #'     `usage()`, `abort(...)`, `signal(...)`, `steer(...)`, and `close()`.
 #'
@@ -293,27 +302,50 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
       return(out)
     }
   }
-  agent$wait <- function(handle = NULL, on_delta = NULL, timeout_ms = NULL) {
+  agent$wait <- function(handle = NULL, on_delta = NULL, timeout_ms = NULL,
+                         abort_on_interrupt = getOption("piknit.abort_on_interrupt", FALSE)) {
     cid <- if (is.list(handle)) handle$conversation_id %||% agent$conversation_id else agent$conversation_id
     sid <- if (is.list(handle)) handle$submission_id else handle %||% agent$submission_id
     prompt <- if (is.list(handle)) handle$prompt else NULL
     turn_model <- if (is.list(handle)) handle$model else model
     schema <- if (is.list(handle)) handle$schema else NULL
-    out <- reply(wait_turn(cid, sid, on_delta = on_delta, timeout_ms = timeout_ms), prompt, turn_model)
+    raw <- tryCatch(
+      wait_turn(cid, sid, on_delta = on_delta, timeout_ms = timeout_ms),
+      interrupt = function(e) {
+        if (isTRUE(abort_on_interrupt)) {
+          try(request("abort", list(conversationId = cid, taskId = agent$task_id)), silent = TRUE)
+          message("Interrupted in R; sent abort to durable turn.")
+        } else {
+          message("Interrupted in R; durable turn is still running on the host. ",
+                  "Call agent$wait() to reattach or agent$abort() to cancel.")
+        }
+        invokeRestart("abort")
+      }
+    )
+    out <- reply(raw, prompt, turn_model)
     if (is.null(schema)) out else pi_parse_structured(out, schema)
   }
-  agent$ask <- function(prompt, schema = NULL, on_delta = NULL, request_id = NULL, ...) {
+  agent$ask <- function(prompt, schema = NULL, on_delta = NULL, request_id = NULL,
+                        abort_on_interrupt = getOption("piknit.abort_on_interrupt", FALSE), ...) {
     agent$wait(agent$submit(prompt, schema = schema, request_id = request_id, ...),
-               on_delta = on_delta)
+               on_delta = on_delta, abort_on_interrupt = abort_on_interrupt)
   }
   agent$stream <- function(prompt, on_delta = NULL, ...) {
     agent$ask(prompt, on_delta = on_delta, ...)
   }
   agent$slash <- function(command, args = NULL, on_delta = NULL, ...) {
     clean <- sub("^/+", "", trimws(command))
+    arg_str <- if (is.null(args) || length(args) == 0L) "" else trimws(paste(as.character(args), collapse = " "))
+    if (identical(clean, "resume")) {
+      target <- if (nzchar(arg_str)) arg_str else NULL
+      agent$resume(target)
+      msg <- paste0("Resumed session ", agent$conversation_id,
+                    if (!is.null(target) && !grepl("^[0-9]+$", target)) paste0(" (", target, ")") else "")
+      if (!is.null(on_delta)) on_delta(msg)
+      return(new_pi_reply(msg, prompt = .pi_format_slash(command, args), model = model))
+    }
     if (!is.null(commands) && clean %in% names(commands)) {
       cmd <- commands[[clean]]
-      arg_str <- if (is.null(args) || length(args) == 0L) "" else paste(as.character(args), collapse = " ")
       val <- if (length(formals(cmd$fn)) == 0L) cmd$fn() else cmd$fn(arg_str)
       text <- .pi_extension_format_value(val)
       if (!is.null(on_delta) && nzchar(text)) on_delta(text)
@@ -347,6 +379,74 @@ pi_agent <- function(backend = c("durable", "cli", "rpc"), ...) {
   agent$abort <- function(...) {
     request("abort", utils::modifyList(list(conversationId = agent$conversation_id,
                                            taskId = agent$task_id), list(...)))
+  }
+  agent$configure <- function(model = NULL, thinking = NULL, instructions = NULL,
+                              max_turns = NULL, compaction = NULL) {
+    params <- list(conversationId = agent$conversation_id)
+    if (!is.null(model)) {
+      .pi_durable_string(model, "model")
+      params$model <- model
+      agent$model <- model
+    }
+    if (!is.null(thinking)) {
+      .pi_durable_string(thinking, "thinking")
+      params$thinkingLevel <- thinking
+    }
+    if (!is.null(instructions)) params$instructions <- instructions
+    if (!is.null(max_turns)) params$maxTurns <- as.integer(max_turns)
+    if (!is.null(compaction)) params$compaction <- compaction
+    request("configure", params)
+  }
+  agent$compact <- function(instructions = NULL) {
+    if (!is.null(instructions)) .pi_durable_string(instructions, "instructions")
+    request("compact", list(conversationId = agent$conversation_id,
+                            instructions = instructions))
+  }
+  agent$reset <- function(handoff = NULL) {
+    if (!is.null(handoff)) .pi_durable_string(handoff, "handoff")
+    request("reset", list(conversationId = agent$conversation_id, handoff = handoff))
+  }
+  agent$rename <- function(name) {
+    .pi_durable_string(name, "name")
+    request("rename", list(conversationId = agent$conversation_id, name = name))
+  }
+  agent$sessions <- function(limit = 100L, cursor = NULL) {
+    if (!is.numeric(limit) || length(limit) != 1L || !is.finite(limit) ||
+        limit < 1 || limit != floor(limit)) {
+      stop("`limit` must be a positive whole number.", call. = FALSE)
+    }
+    out <- request("sessions", list(limit = as.integer(limit), cursor = cursor))
+    rows <- .pi_durable_table(if (is.data.frame(out)) out else out$items %||% out)
+    attr(rows, "cursor") <- out[["next"]]
+    rows
+  }
+  agent$resume <- function(session = NULL) {
+    rows <- agent$sessions(limit = 1000L)
+    if (nrow(rows) == 0L) stop("No durable sessions found to resume.", call. = FALSE)
+    ids <- as.numeric(rows$conversationId)
+    if (is.null(session)) {
+      cid <- ids[which.max(ids)]
+    } else if (is.numeric(session) && length(session) == 1L && is.finite(session)) {
+      if (!any(ids == session)) stop("Session ID not found: ", session, call. = FALSE)
+      cid <- as.numeric(session)
+    } else if (is.character(session) && length(session) == 1L && nzchar(trimws(session))) {
+      key <- trimws(session)
+      names_col <- if ("name" %in% names(rows)) as.character(rows$name) else rep(NA_character_, nrow(rows))
+      hit <- which(!is.na(names_col) & names_col == key)
+      if (length(hit) > 0L) {
+        cid <- ids[hit[length(hit)]]
+      } else if (grepl("^[0-9]+$", key) && any(ids == as.numeric(key))) {
+        cid <- as.numeric(key)
+      } else {
+        stop("Session not found: ", key, call. = FALSE)
+      }
+    } else {
+      stop("`session` must be NULL, a session name string, or a numeric conversation ID.", call. = FALSE)
+    }
+    agent$conversation_id <- cid
+    agent$submission_id <- NULL
+    agent$task_id <- NULL
+    agent
   }
   agent$fork <- function(at_entry_id = NULL) {
     out <- request("fork", list(conversationId = agent$conversation_id, atEntryId = at_entry_id))

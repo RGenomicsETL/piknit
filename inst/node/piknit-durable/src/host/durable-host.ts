@@ -1,12 +1,13 @@
 import { BACKGROUND_CONTEXT, withCancel } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
-import type { ClassifierApi, ClassifierModel, ClassifierQuestion, ClassifierResult, ImageContent, JsonObject } from "@earendil-works/pi-ai";
+import type { ClassifierApi, ClassifierModel, ClassifierQuestion, ClassifierResult, ImageContent, JsonObject, ModelThinkingLevel } from "@earendil-works/pi-ai";
 import { createModels, type MutableModels, type Provider } from "@earendil-works/pi-ai/models";
 import {
 	Harness, LiveDoc, UsageDoc, createRegistry,
-	type Conversation, type ConversationId, type Cursor, type EntryId, type EntryRecord,
-	type HarnessOptions, type LiveState, type ModelRef, type PromptSection, type Registry,
-	type SignalToken, type SubmissionId, type TaskId, type ToolRegistration,
+	type AgentChange, type CompactionSettings, type Conversation, type ConversationId,
+	type Cursor, type EntryId, type EntryRecord, type HarnessOptions, type LiveState,
+	type ModelRef, type PromptSection, type Registry, type SignalToken,
+	type SubmissionId, type TaskId, type ToolRegistration,
 } from "@earendil-works/pi-durable";
 import { DucknngStorage, type DucknngStorageOptions } from "../storage/ducknng-storage.ts";
 import type { ParkedJobQueue } from "./r-tools.ts";
@@ -57,6 +58,18 @@ export type ClassifyParams = {
 	provider?: string;
 	images?: ImageContent[];
 };
+export type ConfigureParams = ConversationParams & {
+	model?: string | ModelRef;
+	provider?: string;
+	thinkingLevel?: ModelThinkingLevel;
+	instructions?: string | null;
+	maxTurns?: number | null;
+	compaction?: CompactionSettings | null;
+};
+export type CompactParams = ConversationParams & { instructions?: string };
+export type ResetParams = ConversationParams & { handoff?: string };
+export type RenameParams = ConversationParams & { name: string };
+export type SessionsParams = { limit?: number; cursor?: Cursor };
 export type HostMethodParams = {
 	submit: SubmitParams;
 	wait: WaitParams;
@@ -67,9 +80,17 @@ export type HostMethodParams = {
 	entries: ConversationParams & { limit?: number; cursor?: Cursor };
 	usage: ConversationParams;
 	classify: ClassifyParams;
+	configure: ConfigureParams;
+	compact: CompactParams;
+	reset: ResetParams;
+	rename: RenameParams;
+	sessions: SessionsParams;
 };
 
-export const DURABLE_HOST_METHODS = ["submit", "wait", "events", "signal", "abort", "fork", "entries", "usage", "classify"] as const;
+export const DURABLE_HOST_METHODS = [
+	"submit", "wait", "events", "signal", "abort", "fork", "entries", "usage",
+	"classify", "configure", "compact", "reset", "rename", "sessions",
+] as const;
 export type HostMethod = typeof DURABLE_HOST_METHODS[number];
 
 function id<T extends number>(value: number, label: string): T {
@@ -421,6 +442,109 @@ export class DurableHost {
 		return result;
 	}
 
+	async configure(params: ConfigureParams = {}) {
+		if (this.closing) throw new Error("DurableHost is closed");
+		const conversation = await this.conversation(params.conversationId);
+		const change: Record<string, unknown> = {};
+		if (params.model !== undefined || params.provider !== undefined) {
+			const current = (await conversation.agent(BACKGROUND_CONTEXT)).model;
+			let model: { provider?: string; modelId?: string };
+			if (typeof params.model === "object") {
+				model = params.model;
+			} else if (typeof params.model === "string" && params.provider === undefined && params.model.includes("/")) {
+				const slash = params.model.indexOf("/");
+				model = { provider: params.model.slice(0, slash), modelId: params.model.slice(slash + 1) };
+			} else {
+				model = {
+					provider: params.provider ?? current?.provider,
+					modelId: params.model ?? current?.modelId,
+				};
+			}
+			if (!model.provider || !model.modelId) throw new Error("Both provider and model must be configured");
+			change.model = model as ModelRef;
+		}
+		if (params.thinkingLevel !== undefined) change.thinkingLevel = params.thinkingLevel;
+		if (params.instructions !== undefined) change.instructions = params.instructions;
+		if (params.maxTurns !== undefined) change.maxTurns = params.maxTurns;
+		if (params.compaction !== undefined) change.compaction = params.compaction;
+		if (Object.keys(change).length > 0) {
+			await conversation.configure(change as AgentChange, BACKGROUND_CONTEXT);
+		}
+		const updated = await conversation.agent(BACKGROUND_CONTEXT);
+		return {
+			conversationId: conversation.id,
+			model: updated.model ?? null,
+			thinkingLevel: updated.thinkingLevel,
+			instructions: updated.instructions ?? null,
+			maxTurns: updated.maxTurns ?? null,
+			compaction: updated.compaction ?? null,
+		};
+	}
+
+	async compact(params: CompactParams = {}) {
+		if (this.closing) throw new Error("DurableHost is closed");
+		const conversation = await this.conversation(params.conversationId);
+		const taskId = await conversation.compact(params.instructions, BACKGROUND_CONTEXT);
+		return { conversationId: conversation.id, taskId };
+	}
+
+	async reset(params: ResetParams = {}) {
+		if (this.closing) throw new Error("DurableHost is closed");
+		const conversation = await this.conversation(params.conversationId);
+		await conversation.reset(params.handoff, BACKGROUND_CONTEXT);
+		return { conversationId: conversation.id, reset: true };
+	}
+
+	private async ensureSessionNamesTable() {
+		await this.storage.duckdbConnection.run(`
+			CREATE TABLE IF NOT EXISTS piknit_session_names (
+				conversation_id BIGINT PRIMARY KEY,
+				name VARCHAR NOT NULL,
+				updated_at TIMESTAMP DEFAULT now()
+			)
+		`);
+	}
+
+	async rename(params: RenameParams) {
+		if (this.closing) throw new Error("DurableHost is closed");
+		if (typeof params.name !== "string" || !params.name.trim()) {
+			throw new TypeError("name must be a non-empty string");
+		}
+		const conversation = await this.conversation(params.conversationId);
+		await this.ensureSessionNamesTable();
+		await this.storage.duckdbConnection.run(
+			`INSERT INTO piknit_session_names (conversation_id, name, updated_at)
+			 VALUES ($id, $name, now())
+			 ON CONFLICT (conversation_id) DO UPDATE SET name = EXCLUDED.name, updated_at = now()`,
+			{ id: BigInt(conversation.id), name: params.name.trim() },
+		);
+		return { conversationId: conversation.id, name: params.name.trim() };
+	}
+
+	async sessions(params: SessionsParams = {}) {
+		if (this.closing) throw new Error("DurableHost is closed");
+		const limit = params.limit ?? 100;
+		if (!Number.isSafeInteger(limit) || limit <= 0) throw new RangeError("limit must be a positive integer");
+		const page = await this.storage.scanConversations({}, limit, params.cursor, BACKGROUND_CONTEXT);
+		await this.ensureSessionNamesTable();
+		const reader = await this.storage.duckdbConnection.runAndReadAll(
+			`SELECT conversation_id, name FROM piknit_session_names`,
+		);
+		const names = new Map<number, string>();
+		for (const row of reader.getRowObjects()) {
+			names.set(Number(row.conversation_id), String(row.name));
+		}
+		return {
+			items: page.items.map((c) => ({
+				conversationId: c.id,
+				name: names.get(c.id) ?? null,
+				parentId: c.parent?.conversationId ?? null,
+				forkEntryId: c.parent?.at ?? null,
+			})),
+			next: page.next,
+		};
+	}
+
 	/** Transport adapters may expose only these methods, not arbitrary host properties. */
 	dispatch<M extends HostMethod>(method: M, params: HostMethodParams[M]): Promise<unknown> {
 		const handlers: { [K in HostMethod]: (p: HostMethodParams[K]) => Promise<unknown> } = {
@@ -433,6 +557,11 @@ export class DurableHost {
 			entries: (p) => this.entries(p),
 			usage: (p) => this.usage(p),
 			classify: (p) => this.classify(p),
+			configure: (p) => this.configure(p),
+			compact: (p) => this.compact(p),
+			reset: (p) => this.reset(p),
+			rename: (p) => this.rename(p),
+			sessions: (p) => this.sessions(p),
 		};
 		const handler = Object.hasOwn(handlers, method) ? handlers[method] : undefined;
 		if (!handler) return Promise.reject(new Error(`Unknown durable host method: ${String(method)}`));

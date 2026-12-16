@@ -177,3 +177,56 @@ if (!requireNamespace("Rducknng", quietly = TRUE)) {
   expect_error(pi_durable_transport("ipc:///tmp/piknit-test.ipc"), pattern = "Rducknng")
 }
 expect_error(pi_durable_transport(NA_character_), pattern = "url")
+
+# Session control methods: configure, compact, reset, rename, sessions
+seen_calls <- list()
+ctrl_agent <- pi_agent("durable", conversation_id = 7L, transport = function(method, params = list()) {
+  seen_calls[[length(seen_calls) + 1L]] <<- list(method = method, params = params)
+  if (method == "configure") return(list(conversationId = 7L, model = list(provider = "p", modelId = "m2"), thinkingLevel = "high"))
+  if (method == "compact") return(list(conversationId = 7L, taskId = 99L))
+  if (method == "reset") return(list(conversationId = 7L, reset = TRUE))
+  if (method == "rename") return(list(conversationId = 7L, name = params$name))
+  if (method == "sessions") return(list(items = list(list(conversationId = 7L, name = "qc-run")), `next` = NULL))
+  list()
+})
+
+cfg <- ctrl_agent$configure(model = "p/m2", thinking = "high", instructions = "be brief", max_turns = 5L)
+expect_identical(ctrl_agent$model, "p/m2")
+expect_identical(cfg$thinkingLevel, "high")
+
+cmp <- ctrl_agent$compact("keep variant counts")
+expect_identical(cmp$taskId, 99L)
+
+rst <- ctrl_agent$reset("handoff note")
+expect_true(isTRUE(rst$reset))
+
+ren <- ctrl_agent$rename("qc-run")
+expect_identical(ren$name, "qc-run")
+
+sess <- ctrl_agent$sessions(limit = 10L)
+expect_true(is.data.frame(sess))
+expect_identical(sess$name, "qc-run")
+
+# resume() by name, by ID, by NULL (latest), and via /resume slash command
+res_agent <- pi_agent("durable", transport = function(method, params = list()) {
+  if (method == "sessions") {
+    return(list(items = list(
+      list(conversationId = 2L, name = "first-run"),
+      list(conversationId = 7L, name = "qc-run")
+    ), `next` = NULL))
+  }
+  list()
+})
+res_agent$resume("first-run")
+expect_equal(res_agent$conversation_id, 2)
+res_agent$resume(7L)
+expect_equal(res_agent$conversation_id, 7)
+res_agent$resume()
+expect_equal(res_agent$conversation_id, 7)
+slash_res <- res_agent$slash("resume", "first-run")
+expect_equal(res_agent$conversation_id, 2)
+expect_true(grepl("Resumed session 2", as.character(slash_res), fixed = TRUE))
+expect_error(res_agent$resume("nonexistent"), pattern = "Session not found")
+res_agent$close()
+
+ctrl_agent$close()

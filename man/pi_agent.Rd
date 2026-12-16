@@ -29,6 +29,15 @@ automatically executing any registered R \code{tools}.
 \item \code{classify(state, schema, model = NULL, details = FALSE)}: stateless
 calibrated decision/classifier call reusing \code{\link[=pi_type_object]{pi_type_object()}}
 (\code{pi_type_enum()}, \code{pi_type_boolean()}, \code{pi_type_number()}).
+\item \code{configure(model = NULL, thinking = NULL, instructions = NULL, max_turns = NULL, compaction = NULL)}:
+update agent settings (including mid-turn model/thinking switches and
+auto-compaction settings).
+\item \code{compact(instructions = NULL)}: trigger manual context compaction.
+\item \code{reset(handoff = NULL)}: start a fresh context with optional handoff text.
+\item \code{rename(name)}, \code{sessions(limit = 100L, cursor = NULL)}, and
+\code{resume(session = NULL)}: name, list, and resume persisted durable
+conversations by name, numeric ID, or most recent (\code{NULL}). Also works
+via \code{agent$slash("resume", ...)}.
 \item \code{fork(at_entry_id = NULL)}, \code{entries(limit = 100L, cursor = NULL)},
 \code{usage()}, \code{abort(...)}, \code{signal(...)}, \code{steer(...)}, and \code{close()}.
 }

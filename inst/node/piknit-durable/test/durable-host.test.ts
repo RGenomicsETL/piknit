@@ -278,4 +278,36 @@ describe("DurableHost", () => {
 			questions: { relevant: { type: "bool", instructions: "Relevant?", criteria: { true: "Yes", false: "No" } } },
 		})).rejects.toThrow("Classifier model not found");
 	});
+
+	it("supports configure, compact, reset, rename, and sessions listing", async () => {
+		const { host } = await open([
+			fauxAssistantMessage("turn one"),
+			fauxAssistantMessage("compacted summary"),
+			fauxAssistantMessage("after reset"),
+		]);
+		await host.submit({ prompt: "hello" });
+		await host.wait();
+
+		const cfg = await host.dispatch("configure", {
+			thinkingLevel: "high",
+			instructions: "Be concise.",
+			maxTurns: 4,
+		}) as any;
+		expect(cfg.thinkingLevel).toBe("high");
+		expect(cfg.instructions).toBe("Be concise.");
+		expect(cfg.maxTurns).toBe(4);
+
+		const renamed = await host.dispatch("rename", { name: "analysis-main" }) as any;
+		expect(renamed.name).toBe("analysis-main");
+
+		const listed = await host.dispatch("sessions", { limit: 10 }) as any;
+		expect(listed.items.length).toBeGreaterThanOrEqual(1);
+		expect(listed.items[0].name).toBe("analysis-main");
+
+		const compacted = await host.dispatch("compact", { instructions: "keep key facts" }) as any;
+		expect(typeof compacted.taskId).toBe("number");
+
+		const reset = await host.dispatch("reset", { handoff: "continue from summary" }) as any;
+		expect(reset.reset).toBe(true);
+	});
 });
