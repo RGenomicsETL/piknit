@@ -15,13 +15,17 @@ defaults passed to \code{\link[=pi_stream]{pi_stream()}}. Per-turn arguments ove
 }
 \value{
 For the durable backend, a \code{pi_durable_agent} environment with
-\code{ask(prompt, request_id = NULL, ...)}, \code{stream(prompt, on_delta = NULL, ...)}, \code{steer(prompt, ...)}, \code{abort(...)}, \code{fork(at_entry_id = NULL)},
-\code{entries(limit = 100L, cursor = NULL)}, \code{usage()}, \code{signal(name, payload = list(), task_id = NULL)}, and \code{close()} methods. \code{ask()} and
-\code{stream()} return a \link{pi_reply}. \code{fork()} updates \code{conversation_id} and
-returns the same client. \code{entries()} and \code{usage()} return data frames;
-the entries frame carries its pagination \code{cursor} as an attribute.
-\code{stream()} delivers persisted assistant text through \code{on_delta}; it does
-not expose live token events. Closing a client releases its transport,
+\code{submit(prompt, request_id = NULL, ...)} (non-blocking, returns a
+\code{pi_submission} handle), \code{wait(handle = NULL, timeout_ms = NULL)} (settles
+a submission and pumps any registered R \code{tools}), \code{ask(prompt, request_id = NULL, ...)} (\code{wait(submit(...))}), \code{stream(prompt, on_delta = NULL, ...)}, \code{steer(prompt, ...)}, \code{abort(...)},
+\code{fork(at_entry_id = NULL)}, \code{entries(limit = 100L, cursor = NULL)},
+\code{usage()}, \code{signal(name, payload = list(), task_id = NULL, key = NULL)},
+and \code{close()} methods. \code{ask()}, \code{wait()}, and \code{stream()} return a
+\link{pi_reply}. \code{fork()} updates \code{conversation_id} and returns the same client.
+\code{entries()} and \code{usage()} return data frames; the entries frame carries its
+pagination \code{cursor} as an attribute. \code{stream()} delivers persisted assistant
+text through \code{on_delta}; live incremental streaming is available in the
+Node host (\code{streamDurableTurn()}). Closing a client releases its transport,
 not the durable conversation.
 }
 \description{

@@ -1,18 +1,30 @@
 # piknit (development version)
 
-* Added a DuckDB-backed storage implementation (`DucknngStorage`) for
-  `@earendil-works/pi-durable` under `inst/node/piknit-durable/`, verified
-  against `registerStorageConformance` (`:memory:`, file-backed, and reopen
-  after every commit; 97/97 tests).
-* Added `DurableHost` (`submit`, `wait`, `events`, `signal`, `abort`, `fork`,
-  `entries`, `usage`, and whitelisted `dispatch`) tested offline with `pi-ai`'s
-  `faux` provider.
-* Added a thin `pi auth` CLI adapter (`createPiAuth`) so the durable host
-  delegates credential storage and OAuth refresh to Pi instead of duplicating
-  `auth.json` handling.
-* Added the R durable client API: `pi_agent(backend = "durable")`, `pi_tool()`,
-  `pi_durable_request_id()`, and `pi_durable_transport()` (`Rducknng`-backed
-  with injectable transport for offline `tinytest` coverage).
+* **DuckDB durable backend (`inst/node/piknit-durable/`)**:
+  * `DucknngStorage` implementing `@earendil-works/pi-durable@1.10.0`'s 17-method
+    `Storage` interface over plain DuckDB tables (97/97 `registerStorageConformance`
+    tests across `:memory:`, file-backed, and close+reopen after every commit).
+  * `DurableHost`, `openDurableEndpoint()` (NNG JSON-RPC over `ducknng`),
+    `createPiAuth()` (`pi auth` CLI delegation), `createParkedRTool()` +
+    `ParkedJobQueue`, and `observeLiveText()` / `streamDurableTurn()`.
+* **R durable client & host lifecycle**:
+  * `pi_durable_doctor()`, `pi_durable_setup()`, `pi_durable_start()`, and
+    `pi_durable_stop()` (with `--faux` offline mode, `--pi-bin` propagation, and
+    safe `.piknit-durable-managed` ownership checks).
+  * `pi_agent(backend = "durable")` with non-blocking `submit()`/`wait()`,
+    automatic R-tool proxy loop (`pi_durable_start(tools = ...)`), `fork()`,
+    `entries()`, and `usage()` data frames.
+  * `{pi}` knitr engine now supports `backend = "durable"` with deterministic
+    `pi_durable_request_id()`; `{pish}` now honours `eval = FALSE`.
+* **Structured output, resumable batches, & CLI updates**:
+  * `pi_type_*()` JSON Schema builders, `pi_parse_structured()`,
+    `pi_ask_structured()`, and concurrent resumable `pi_map()`.
+  * Updated `pi_run()` and `pi_stream()` with `files =` (`@<path>` passthrough),
+    current Pi CLI isolation/tool/prompt flags, `extra_args`, and `agent_settled`.
+  * Added thin Pi CLI maintenance helpers: `pi_cli()`, `pi_install()`,
+    `pi_remove()`, `pi_update()`, `pi_list()`, `pi_models()`, `pi_auth_check()`.
+  * Added hex sticker (`man/figures/logo.png`) and 3 pre-compiled live vignettes
+    (`literate-engines`, `durable-execution`, `structured-and-batch`).
 
 # piknit 0.1.2
 

@@ -105,15 +105,19 @@ pi_durable_transport <- function(url) {
 #'   `document`, `label`, `model`, and defaults passed to `submit`. For RPC:
 #'   defaults passed to [pi_stream()]. Per-turn arguments override defaults.
 #' @return For the durable backend, a `pi_durable_agent` environment with
-#'   `ask(prompt, request_id = NULL, ...)`, `stream(prompt, on_delta = NULL,
-#'   ...)`, `steer(prompt, ...)`, `abort(...)`, `fork(at_entry_id = NULL)`,
-#'   `entries(limit = 100L, cursor = NULL)`, `usage()`, `signal(name,
-#'   payload = list(), task_id = NULL)`, and `close()` methods. `ask()` and
-#'   `stream()` return a [pi_reply]. `fork()` updates `conversation_id` and
-#'   returns the same client. `entries()` and `usage()` return data frames;
-#'   the entries frame carries its pagination `cursor` as an attribute.
-#'   `stream()` delivers persisted assistant text through `on_delta`; it does
-#'   not expose live token events. Closing a client releases its transport,
+#'   `submit(prompt, request_id = NULL, ...)` (non-blocking, returns a
+#'   `pi_submission` handle), `wait(handle = NULL, timeout_ms = NULL)` (settles
+#'   a submission and pumps any registered R `tools`), `ask(prompt,
+#'   request_id = NULL, ...)` (`wait(submit(...))`), `stream(prompt,
+#'   on_delta = NULL, ...)`, `steer(prompt, ...)`, `abort(...)`,
+#'   `fork(at_entry_id = NULL)`, `entries(limit = 100L, cursor = NULL)`,
+#'   `usage()`, `signal(name, payload = list(), task_id = NULL, key = NULL)`,
+#'   and `close()` methods. `ask()`, `wait()`, and `stream()` return a
+#'   [pi_reply]. `fork()` updates `conversation_id` and returns the same client.
+#'   `entries()` and `usage()` return data frames; the entries frame carries its
+#'   pagination `cursor` as an attribute. `stream()` delivers persisted assistant
+#'   text through `on_delta`; live incremental streaming is available in the
+#'   Node host (`streamDurableTurn()`). Closing a client releases its transport,
 #'   not the durable conversation.
 #' @export
 #' @examples
@@ -129,7 +133,7 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
   stream <- function(prompt, ...) {
     do.call(pi_stream, utils::modifyList(defaults, c(list(prompt = prompt), list(...))))
   }
-  structure(list(ask = function(prompt, ...) stream(prompt, on_delta = NULL, ...),
+  structure(list(ask = function(prompt, request_id = NULL, ...) stream(prompt, on_delta = NULL, ...),
                  stream = stream, close = function() invisible(NULL)),
             class = "pi_rpc_agent")
 }
@@ -172,6 +176,7 @@ pi_agent <- function(backend = c("durable", "rpc"), ...) {
   agent <- new.env(parent = emptyenv())
   class(agent) <- "pi_durable_agent"
   agent$conversation_id <- conversation_id
+  agent$model <- model
   agent$task_id <- NULL
   agent$submission_id <- NULL
   closed <- FALSE

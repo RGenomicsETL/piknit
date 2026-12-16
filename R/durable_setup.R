@@ -52,9 +52,22 @@ pi_durable_doctor <- function(dir = NULL) {
   add("Rducknng", has_rducknng,
       if (has_rducknng) as.character(utils::packageVersion("Rducknng")) else "package not installed")
 
-  extension <- .pi_durable_extension()
+  r_deps <- c("processx", "DBI", "jsonlite")
+  missing_r <- r_deps[!vapply(r_deps, requireNamespace, logical(1), quietly = TRUE)]
+  add("R deps", length(missing_r) == 0L,
+      if (length(missing_r) == 0L) paste(r_deps, collapse = ", ")
+      else paste0("missing: ", paste(missing_r, collapse = ", ")))
+
+  extension_err <- NULL
+  extension <- tryCatch(.pi_durable_extension(), error = function(e) {
+    extension_err <<- conditionMessage(e)
+    NULL
+  })
   add("ducknng", !is.null(extension),
-      extension %||% "extension not found; set PIKNIT_DUCKNNG_EXTENSION")
+      extension %||% extension_err %||% "extension not found; set PIKNIT_DUCKNNG_EXTENSION")
+
+  npm <- unname(Sys.which("npm"))
+  add("npm", nzchar(npm), if (nzchar(npm)) npm else "not found on PATH (needed by pi_durable_setup())")
 
   ready <- .pi_durable_ready(dir)
   add("node deps", ready,
@@ -97,12 +110,19 @@ pi_durable_setup <- function(dir = tools::R_user_dir("piknit", "cache")) {
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- normalizePath(dir, mustWork = TRUE)
   if (identical(dir, normalizePath(source))) stop("`dir` must differ from the shipped sources.", call. = FALSE)
+  marker <- file.path(dir, ".piknit-durable-managed")
+  existing <- list.files(dir, all.files = TRUE, no.. = TRUE)
+  if (length(existing) > 0L && !file.exists(marker)) {
+    stop("Refusing to overwrite non-empty directory `", dir,
+         "` without a `.piknit-durable-managed` marker.", call. = FALSE)
+  }
   files <- list.files(source, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   files <- files[!sub("/.*", "", files) %in% c("node_modules", "test")]
   unlink(file.path(dir, "src"), recursive = TRUE)
   for (folder in unique(dirname(files))) dir.create(file.path(dir, folder), recursive = TRUE, showWarnings = FALSE)
   ok <- file.copy(file.path(source, files), file.path(dir, files), overwrite = TRUE)
   if (!all(ok)) stop("Could not copy ", files[!ok][[1L]], " to ", dir, call. = FALSE)
+  writeLines("piknit-durable", marker)
 
   command <- if (file.exists(file.path(dir, "package-lock.json"))) "ci" else "install"
   old <- setwd(dir)
@@ -190,6 +210,7 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
   locator <- tempfile("piknit-host-", fileext = ".url")
   log <- tempfile("piknit-host-", fileext = ".log")
   args <- c("src/cli.ts", "--db", db, "--locator", locator, "--extension", extension,
+            "--pi-bin", .pi_bin(),
             if (!is.null(model)) c("--model", model),
             if (!is.null(listen)) c("--listen", listen),
             if (!is.null(tools_file)) c("--tools-json", tools_file), extra_args)
@@ -216,10 +237,12 @@ pi_durable_start <- function(db = tempfile("piknit-", fileext = ".duckdb"),
   host$process <- process
   host$log <- log
   host$locator <- locator
+  host$model <- model
   host$tools_file <- tools_file
   host$tools <- tool_registry
   host$agent <- function(...) {
     dots <- list(...)
+    if (is.null(dots$model) && !is.null(host$model)) dots$model <- host$model
     if (is.null(dots$tools) && !is.null(host$tools)) dots$tools <- host$tools
     do.call(pi_agent, c(list("durable", url = url), dots))
   }

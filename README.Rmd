@@ -23,12 +23,34 @@ pi_ok <- nzchar(Sys.which("pi"))
 
 ## Install
 
+### Basic (CLI & knitr engines)
+
 ```r
 # remotes::install_github("sounkou-bioinfo/piknit")
 library(piknit)
 ```
 
-Needs the `pi` CLI on `PATH`. Configure defaults with `options(piknit.model = ..., piknit.provider = ...)` or `PIKNIT_PI`.
+Needs the `pi` CLI on `PATH` (`npm install -g @earendil-works/pi-coding-agent` and `pi auth login <provider>`). Configure defaults with `options(piknit.model = "provider/id")` or `PIKNIT_PI`.
+
+### Durable backend (DuckDB + NNG + live R tools + resumable batches)
+
+```r
+install.packages(c("processx", "DBI", "jsonlite"))
+# Install Rducknng from RGenomicsETL (https://github.com/RGenomicsETL/ducknng)
+# remotes::install_github("RGenomicsETL/ducknng", subdir = "r/Rducknng")
+
+library(piknit)
+pi_durable_setup()   # installs Node dependencies into a writable user cache dir
+pi_durable_doctor()  # verifies node >= 22.19, pi auth, Rducknng, ducknng, and deps
+```
+
+Quick offline smoke test (zero API calls):
+
+```r
+host <- pi_durable_start(extra_args = "--faux")
+host$agent()$ask("hello durable")
+pi_durable_stop(host)
+```
 
 ## 1. Live `{pi}` engine
 
@@ -95,6 +117,33 @@ schema <- pi_type_object(
 
 pi_durable_request_id("README.Rmd", "summary", "Classify piknit", model = "openai-codex/gpt-5.6-sol")
 pi_parse_structured('{"language":"R","paradigm":"literate"}', schema)
+```
+
+### Non-blocking `submit()`/`wait()` and concurrent `pi_map()`
+
+`agent$submit()` returns a `pi_submission` handle immediately without blocking
+R; `agent$wait()` settles it (and automatically pumps any registered R tools).
+`pi_map()` submits all prompts upfront (`concurrent = TRUE`) with deterministic
+per-item `requestId`s so interrupted batches resume from DuckDB without
+re-paying completed rows.
+
+`pi_durable_start()` defaults to a local `ipc://` socket beside the DuckDB file
+and forwards any `ducknng` NNG URL passed to `listen =` / `url =`.
+
+```{r durable-async, eval = requireNamespace("Rducknng", quietly = TRUE)}
+host <- pi_durable_start(extra_args = "--faux")
+agent <- host$agent(document = "README.Rmd")
+
+# Non-blocking submit -> collect in any order
+h1 <- agent$submit("first task", label = "t1")
+h2 <- agent$submit("second task", label = "t2")
+c(as.character(agent$wait(h2)), as.character(agent$wait(h1)))
+
+# Concurrent durable fan-out
+unlist(lapply(pi_map(agent, c("alpha", "beta", "gamma")), as.character))
+
+agent$close()
+pi_durable_stop(host)
 ```
 
 ### R functions as live agent tools (`pi_tool`)

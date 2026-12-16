@@ -3,7 +3,7 @@ doctor <- pi_durable_doctor()
 expect_true(inherits(doctor, "pi_durable_doctor"))
 expect_true(is.data.frame(doctor))
 expect_identical(names(doctor), c("check", "ok", "detail"))
-expect_identical(doctor$check, c("node", "pi", "pi auth", "Rducknng", "ducknng", "node deps"))
+expect_identical(doctor$check, c("node", "pi", "pi auth", "Rducknng", "R deps", "ducknng", "npm", "node deps"))
 expect_true(is.logical(doctor$ok))
 expect_true(is.character(doctor$detail) && all(nzchar(doctor$detail)))
 expect_true(is.character(attr(doctor, "dir")) && nzchar(attr(doctor, "dir")))
@@ -57,6 +57,21 @@ expect_error(pi_durable_stop("host"), pattern = "pi_durable_host")
 expect_error(pi_durable_stop(list(url = "ipc:///x")), pattern = "pi_durable_host")
 expect_error(pi_durable_setup(dir = NA_character_), pattern = "dir")
 expect_error(piknit:::.pi_durable_extension(tempfile()), pattern = "does not exist")
+
+# Doctor reports FAIL instead of throwing on invalid PIKNIT_DUCKNNG_EXTENSION.
+old_env2 <- Sys.getenv("PIKNIT_DUCKNNG_EXTENSION", unset = NA)
+Sys.setenv(PIKNIT_DUCKNNG_EXTENSION = tempfile("missing-ext-"))
+bad_ext_doc <- pi_durable_doctor(empty)
+expect_false(bad_ext_doc$ok[bad_ext_doc$check == "ducknng"])
+if (is.na(old_env2)) Sys.unsetenv("PIKNIT_DUCKNNG_EXTENSION") else Sys.setenv(PIKNIT_DUCKNNG_EXTENSION = old_env2)
+
+# Setup refuses to overwrite an unowned non-empty directory.
+unowned <- tempfile("piknit-unowned-")
+dir.create(unowned)
+writeLines("keep me", file.path(unowned, "README.txt"))
+expect_error(pi_durable_setup(unowned), pattern = "piknit-durable-managed")
+expect_true(file.exists(file.path(unowned, "README.txt")))
+unlink(unowned, recursive = TRUE)
 
 # --- pi_durable_setup(): copy + npm, with a stub npm on PATH ------------------
 if (.Platform$OS.type == "unix") {

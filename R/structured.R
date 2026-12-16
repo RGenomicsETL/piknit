@@ -226,7 +226,7 @@ pi_map <- function(agent, prompts, schema = NULL, document = "batch",
   }
   model <- dots$model
   if (is.null(model) && inherits(agent, "pi_durable_agent")) {
-    model <- environment(agent$ask)$model
+    model <- agent$model
   }
   use_async <- isTRUE(concurrent) && is.function(agent$submit) && is.function(agent$wait)
   if (use_async) {

@@ -11,7 +11,8 @@ import { createPiAuth } from "./host/pi-auth.ts";
 import { createParkedRTool, jsonSchemaToPiSchema, ParkedJobQueue, R_TOOL_RESULT_SIGNAL } from "./host/r-tools.ts";
 
 const usage = `Usage: node src/cli.ts [--db <path>] [--listen <url>] [--locator <path>]
-                      [--model <provider/id>] [--extension <path>] [--tools-json <path>] [--faux]`;
+                      [--model <provider/id>] [--extension <path>] [--pi-bin <path>]
+                      [--tools-json <path>] [--faux]`;
 
 function parseModel(value: string | undefined) {
 	if (value === undefined) return undefined;
@@ -38,9 +39,9 @@ function faux(model: { provider: string; modelId: string } | undefined): Provide
 }
 
 /** Built-in providers whose credentials are resolved by `pi auth`. */
-async function piProviders() {
+async function piProviders(piBin?: string) {
 	const { builtinProviders } = await import("@earendil-works/pi-ai/providers/all");
-	const auth = createPiAuth({ minExpiry: "5m" });
+	const auth = createPiAuth({ piBin, minExpiry: "5m" });
 	const models = createModels();
 	for (const provider of builtinProviders()) {
 		models.setProvider(Object.create(provider, { auth: { value: auth.getProviderAuth(provider.id) } }) as Provider);
@@ -56,6 +57,7 @@ async function main() {
 			locator: { type: "string" },
 			model: { type: "string" },
 			extension: { type: "string" },
+			"pi-bin": { type: "string" },
 			"tools-json": { type: "string" },
 			faux: { type: "boolean", default: false },
 			help: { type: "boolean", short: "h", default: false },
@@ -96,7 +98,7 @@ async function main() {
 	if (values.faux) {
 		options.provider = faux(model);
 	} else {
-		options.models = await piProviders();
+		options.models = await piProviders(values["pi-bin"]);
 		if (model) {
 			if (!options.models.getProvider(model.provider)) throw new Error(`Unknown provider: ${model.provider}`);
 			options.model = model;
