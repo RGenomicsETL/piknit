@@ -9,9 +9,9 @@ Every output below is **evaluated live** against
 
 | Surface | What it does |
 |----|----|
-| `pi_agent(backend = c("durable", "cli"))` | One agent object for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `fork()`, `entries()`, and `usage()` |
+| [`pi_agent()`](https://rgenomicsetl.github.io/piknit/reference/pi_agent.md), [`pi_chat()`](https://rgenomicsetl.github.io/piknit/reference/pi_chat.md) | One agent object (`durable` or `cli`) for sync, live streaming (`on_delta`), structured output (`schema`), async (`submit`/`wait`), `classify()`, `fork()`, `compact()`, `resume()`, and an interactive console REPL |
 | [`pi_map()`](https://rgenomicsetl.github.io/piknit/reference/pi_map.md) | Concurrent, DuckDB-resumable batch extraction returning typed R lists or data frames |
-| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md), [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md), [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md) | Register live R functions, slash commands, prompt sections, and a persistent R workspace + graphics device ([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)) for closed-loop vision |
+| [`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md), [`pi_tool_from_fn()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_from_fn.md), [`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md), [`pi_extension_workspace()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension_workspace.md) | Turn any R function into a live tool, author Pi extensions (durable + `pi -e`), or attach a persistent R workspace + graphics device ([`pi_image()`](https://rgenomicsetl.github.io/piknit/reference/pi_image.md)) for closed-loop vision |
 | [`pi_commands()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_skills()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md), [`pi_slash()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md) | List and invoke installed Pi slash commands, skills, and inspect active RPC state ([`pi_state()`](https://rgenomicsetl.github.io/piknit/reference/pi_slash.md)) |
 | `{pi}` & `{pish}` | Literate knitr engines for R Markdown and Quarto |
 
@@ -75,7 +75,7 @@ Pass `on_delta` to stream text deltas as they arrive:
 ``` r
 
 agent$ask("Remember the codeword QUARTZ-9. Reply with only: stored.")
-#> stored.
+#> stored
 agent$ask("What codeword did I ask you to remember? Reply with the codeword only.")
 #> QUARTZ-9
 
@@ -86,10 +86,10 @@ reply <- agent$ask(
 )
 list(reply = as.character(reply), live_chunks = chunks)
 #> $reply
-#> [1] "A durable agent turn is an interaction whose state and results persist reliably across interruptions or restarts."
+#> [1] "A durable agent turn persists its state and results so work can resume reliably after interruptions."
 #> 
 #> $live_chunks
-#> [1] 2
+#> [1] 3
 ```
 
 ### Structured output (`schema =`)
@@ -194,7 +194,8 @@ vis_agent$ask(paste(
   "Look at the rendered plot image and report in two sentences: (1) R-squared and slope,",
   "(2) the visual anomaly and which sample_id causes it."
 ))
-#> The model has R² = 0.4558 and a dose slope of 2.5297. The plot shows one extreme high-response outlier, caused by sample_id S25.
+#> The model has R² = 0.4558 and a slope of 2.5297.  
+#> The plot shows one extreme high-response outlier, caused by sample_id S25.
 
 vis_agent$ask(paste(
   "Refit the OLS model excluding that outlier in r_eval and report the new R-squared and slope in one sentence."
@@ -210,25 +211,22 @@ Pi](reference/figures/readme-vision.png)
 
 Dose-response plot rendered by R and visually inspected by Pi
 
-For custom R tools, pass
-[`pi_tool()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool.md)
-or
-[`pi_extension()`](https://rgenomicsetl.github.io/piknit/reference/pi_extension.md)
-directly to
-[`pi_durable_start()`](https://rgenomicsetl.github.io/piknit/reference/pi_durable_start.md):
+Wrap any R function into a live Pi tool automatically with
+[`pi_tool_from_fn()`](https://rgenomicsetl.github.io/piknit/reference/pi_tool_from_fn.md)
+(deriving the JSON Schema from
+[`formals()`](https://rdrr.io/r/base/formals.html), default types, and
+package Rd docs), or launch an interactive console REPL with
+`pi_chat(extensions = pi_extension_workspace())`:
 
 ``` r
 
-r_secret_formula <- pi_tool(
-  fn = function(x) as.numeric(x) * 42 + 7,
-  name = "r_secret_formula",
-  description = "Apply the secret R formula to a number x",
-  params = pi_type_object(x = pi_type_number("Input number"))
-)
+r_secret_formula <- function(x, scale = 42, offset = 7) {
+  as.numeric(x) * as.numeric(scale) + as.numeric(offset)
+}
 
 tool_host <- pi_durable_start(
   model = "openai-codex/gpt-5.6-sol",
-  tools = r_secret_formula
+  tools = pi_tool_from_fn(r_secret_formula, description = "Compute x * scale + offset in R")
 )
 tool_agent <- tool_host$agent(document = "README.Rmd")
 tool_agent$ask("Call r_secret_formula with x = 3 and reply with only the returned number.")
@@ -248,9 +246,8 @@ blockquote:
   'In one sentence, what is literate programming?'
 ```
 
-> Literate programming combines code and explanatory prose into a
-> human-readable document that can generate both executable software and
-> documentation.
+> Literate programming combines code with human-readable explanation in
+> a document organized for understanding.
 
 `{pish}` runs fail-loud shell checks during document rendering and
 automatically fences valid JSON stdout:
