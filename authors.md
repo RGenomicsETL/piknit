@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/RGenomicsETL/piknit/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/RGenomicsETL/piknit/blob/v0.1.2/DESCRIPTION)
 
 Toure S (2026). *piknit: Durable Pi AI and Coding Agent for R*. R
 package version 0.1.2, <https://github.com/RGenomicsETL/piknit>.
