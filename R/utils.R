@@ -31,7 +31,7 @@ wrap_prompt <- function(prompt, width = 56) {
     }
   }
   lines <- c(lines, cur)
-  if (length(lines) == 1L) return(paste0("  ", shQuote(prompt)))
+  if (length(lines) == 1L) return(paste0("  ", shQuote(prompt, type = "sh")))
 
   lines[-length(lines)] <- paste0(lines[-length(lines)], " ")
   quoted <- vapply(lines, shQuote, character(1), type = "sh")

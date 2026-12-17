@@ -34,19 +34,22 @@ expect_true(grepl("--no-session -p", rendered, fixed = TRUE))
 expect_true(grepl("$(printf %s", rendered, fixed = TRUE))
 
 # A nonzero Pi process fails the document render.
-Sys.setenv(PIKNIT_PI = "/bin/false")
-options(piknit.bin = "/bin/false")
-expect_error(suppressWarnings(pi_eng(list(
-  code = "run one turn",
-  provider = "openai-codex",
-  model = "gpt-5.4",
-  thinking = NULL,
-  extension = NULL,
-  no_extensions = FALSE,
-  session = NULL,
-  timeout = 5,
-  dir = NULL
-))), pattern = "pi render failed \\(exit 1\\)")
+false_bin <- unname(Sys.which("false"))
+if (.Platform$OS.type == "unix" && nzchar(false_bin)) {
+  Sys.setenv(PIKNIT_PI = false_bin)
+  options(piknit.bin = false_bin)
+  expect_error(suppressWarnings(pi_eng(list(
+    code = "run one turn",
+    provider = "openai-codex",
+    model = "gpt-5.4",
+    thinking = NULL,
+    extension = NULL,
+    no_extensions = FALSE,
+    session = NULL,
+    timeout = 5,
+    dir = NULL
+  ))), pattern = "pi render failed \\(exit 1\\)")
+}
 
 # pi_run fails soft when the binary is missing (never errors the render)
 out <- pi_run("say ok", pi_bin = "pi-does-not-exist-xyz", timeout = 5)
@@ -54,14 +57,15 @@ expect_true(inherits(out, "pi_reply"))
 expect_equal(as.character(out), "[pi unavailable]")
 expect_equal(attr(out, "prompt"), "say ok")
 
-# the pish engine fails the render on a non-zero exit
+# the pish engine fails the render on a non-zero exit and fences JSON on success
 eng <- knitr::knit_engines$get("pish")
-expect_error(eng(list(code = "exit 3")), pattern = "pish render failed")
+if (.Platform$OS.type == "unix") {
+  expect_error(eng(list(code = "exit 3")), pattern = "pish render failed")
 
-# the pish engine fences JSON output and passes on success
-out2 <- as.character(eng(list(code = "printf '{\"ok\":true}'")))
-expect_true(grepl("``` json", out2, fixed = TRUE))
-expect_true(grepl('"ok":true', out2, fixed = TRUE))
+  out2 <- as.character(eng(list(code = "printf '{\"ok\":true}'")))
+  expect_true(grepl("``` json", out2, fixed = TRUE))
+  expect_true(grepl('"ok":true', out2, fixed = TRUE))
+}
 
 # pi_session shares one id across turns and records history
 s <- pi_session(id = "fixed-test-id", pi_bin = "pi-does-not-exist-xyz", timeout = 5)
